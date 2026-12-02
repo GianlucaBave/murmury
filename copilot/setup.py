@@ -1179,11 +1179,11 @@ class SetupDialog(QDialog):
         def run() -> None:
             try:
                 models = providers.list_models(p.id, key, address)
-                self.checked.emit(p.id, {"ok": True, "models": models, "keychain": source == providers.CREDENTIAL_STORE,
+                self.checked.emit(p.id, {"ok": True, "models": models, "credential_store": source == providers.CREDENTIAL_STORE,
                                          "suggested": providers.suggest(p.id, models)})
             except Exception as error:
                 self.checked.emit(p.id, {"ok": False, "error": type(error).__name__,
-                                         "keychain": source == providers.CREDENTIAL_STORE})
+                                         "credential_store": source == providers.CREDENTIAL_STORE})
         threading.Thread(target=run, daemon=True).start()
 
     def show_check(self, provider_id: str, result: dict) -> None:
