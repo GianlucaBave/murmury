@@ -65,7 +65,7 @@ def test_address_empty_keeps_localhost_default():
         "http://ollama-host.local:11434/v1",
         "http://ollama-host.local:11434/v1/",
         "  http://ollama-host.local:11434  ",
-        "HTTP://mac-mini.local:11434",
+        "HTTP://ollama-host.local:11434",
     ],
 )
 def test_valid_addresses_all_give_the_same_base_url(typed):
@@ -92,13 +92,13 @@ def test_addresses_with_other_hosts_ports_and_https():
 @pytest.mark.parametrize(
     "typed",
     [
-        "mac-mini.local:11434",  # no scheme
-        "ftp://mac-mini.local",
+        "ollama-host.local:11434",  # no scheme
+        "ftp://ollama-host.local",
         "file:///etc/passwd",
         "javascript:alert(1)",
         "http://",
         "http://mac mini.local:11434",
-        "http://mac-mini.local:abc",
+        "http://ollama-host.local:abc",
     ],
 )
 def test_invalid_addresses_are_refused(typed):
@@ -140,7 +140,7 @@ def test_model_list_comes_from_the_given_address(monkeypatch):
     assert calls["base_url"] == "http://ollama-host.local:11434/v1"
     assert calls["api_key"] == "local"
     with pytest.raises(ValueError):
-        providers.list_models("ollama", address="ftp://mac-mini.local")
+        providers.list_models("ollama", address="ftp://ollama-host.local")
 
 
 def test_answers_use_the_given_address():
