@@ -33,7 +33,7 @@ class Provider:
     prefer: tuple[str, ...] = ()         # fallback suggestion: patterns, best first
     hide: tuple[str, ...] = ()           # models that cannot write a chat answer
     options: dict = field(default_factory=dict)  # extra request fields this service accepts
-    key_required: bool = True            # False: a server on this Mac (Ollama, LM Studio), no key
+    key_required: bool = True            # False: a server on this computer (Ollama, LM Studio), no key
 
 
 COMMON_HIDE = (r"embed", r"whisper", r"tts", r"transcribe", r"audio", r"realtime", r"image", r"dall-e",
@@ -90,7 +90,7 @@ ADDRESS_ERROR = "Use an address that starts with http:// or https://, like http:
 def normalize_address(text: str | None, default: str) -> str:
     """The base address to talk to. Empty gives the default (localhost). Only http:// and https:// are accepted;
     a trailing slash is dropped and /v1 is added when missing, so http://ollama-host.local:11434 and
-    http://mac-mini.local:11434/v1/ both work. Raises ValueError for anything else."""
+    http://ollama-host.local:11434/v1/ both work. Raises ValueError for anything else."""
     text = (text or "").strip()
     if not text:
         return default
