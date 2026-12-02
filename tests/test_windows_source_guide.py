@@ -22,3 +22,8 @@ def test_first_run_tour_uses_platform_neutral_credential_store_wording():
     assert "credential store" in ai_step.lower()
     assert "Mac" not in ai_step
     assert "Keychain" not in ai_step
+
+def test_saved_credential_controls_use_the_shared_source_key():
+    setup_source = (ROOT / "copilot" / "setup.py").read_text(encoding="utf-8")
+    assert '"credential_store": source == providers.CREDENTIAL_STORE' in setup_source
+    assert 'result.get("credential_store")' in setup_source
