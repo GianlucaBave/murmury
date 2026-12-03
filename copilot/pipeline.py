@@ -69,6 +69,11 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "") -> Iterator[S
                 if verdict is None:
                     yield Show("dropped", "", time.perf_counter())
                     return
+                if isinstance(verdict, Prepared):
+                    yield Show("prepared", verdict.answer, time.perf_counter())
+                elif held:
+                    yield Show("live-chunk", "".join(held), time.perf_counter())
+                    held = []
             yield Show("live-done", value.text, time.perf_counter())
             return
 
