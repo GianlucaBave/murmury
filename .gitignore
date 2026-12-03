@@ -23,3 +23,5 @@ scripts/cf
 site/
 docs/content/
 docs/launch-plan.md
+.vscode/
+*.pdb
