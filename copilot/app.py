@@ -25,7 +25,7 @@ from . import material
 from . import providers
 from .answer import PreparedCopilot
 from .openai_copilot import OpenAICopilot
-from .listen import StreamingTranscriber
+from .listen import AudioHelperError, StreamingTranscriber
 from . import theme
 from .chrome import AppearanceButton, TrafficLights
 from .hotkeys import HotKeyError, HotKeys
@@ -627,21 +627,25 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
     bridge.status.emit("Loading speech model…")
     before, pending, last_final, card = "", "", 0.0, 0
     listener = StreamingTranscriber("system", vocabulary=args.vocabulary)
-    for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
-                                 on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
-        # a pause inside a long question splits it: a line that STARTS within JOIN_SECONDS of the end of the
-        # previous one continues it (measuring end to end split long second halves)
-        joined = (f"{pending} {event.text}".strip() if event.started - last_final < JOIN_SECONDS
-                  else event.text)
-        bridge.heard.emit(joined)
-        if event.kind == "final":
-            if joined != event.text and card:
-                line = joined  # same question, continued: same card, answer redone on the whole
-            else:
-                line, before, card = event.text, pending or before, new_card()
-            pending, last_final = line, event.at
-            threading.Thread(target=run_answer, args=(copilot, bridge, card, line, before, event.at),
-                             daemon=True).start()
+    try:
+        for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
+                                     on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
+            # a pause inside a long question splits it: a line that STARTS within JOIN_SECONDS of the end of the
+            # previous one continues it (measuring end to end split long second halves)
+            joined = (f"{pending} {event.text}".strip() if event.started - last_final < JOIN_SECONDS
+                      else event.text)
+            bridge.heard.emit(joined)
+            if event.kind == "final":
+                if joined != event.text and card:
+                    line = joined  # same question, continued: same card, answer redone on the whole
+                else:
+                    line, before, card = event.text, pending or before, new_card()
+                pending, last_final = line, event.at
+                threading.Thread(target=run_answer, args=(copilot, bridge, card, line, before, event.at),
+                                 daemon=True).start()
+    except AudioHelperError as error:
+        bridge.status.emit(str(error))
+        return
 
 
 def keep_awake() -> None:

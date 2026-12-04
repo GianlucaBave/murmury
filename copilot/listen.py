@@ -24,6 +24,31 @@ FRAME = 480  # 30 ms
 _ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 AUDIOTAP = _ROOT / "audiotap" / ("audiotap.exe" if sys.platform == "win32" else "audiotap")
 
+
+class AudioHelperError(RuntimeError):
+    """Raised when the audiotap helper binary is missing or cannot be executed."""
+
+
+def _helper_display_path() -> str:
+    try:
+        return AUDIOTAP.relative_to(_ROOT).as_posix()
+    except ValueError:
+        return AUDIOTAP.name
+
+
+def _start_audiotap(source: str) -> subprocess.Popen:
+    try:
+        return subprocess.Popen([str(AUDIOTAP), source], stdout=subprocess.PIPE)
+    except FileNotFoundError as error:
+        raise AudioHelperError(
+            f"Audio helper not found ({_helper_display_path()}): build it first (see CONTRIBUTING.md)"
+        ) from error
+    except PermissionError as error:
+        raise AudioHelperError(
+            f"Audio helper is not executable ({_helper_display_path()}): "
+            "check permissions or rebuild it (see CONTRIBUTING.md)"
+        ) from error
+
 @dataclass(frozen=True)
 class Utterance:
     speaker: str  # "them" or "me"
@@ -70,7 +95,7 @@ def listen(source: str = "system", segmenter: Segmenter | None = None, vocabular
     speaker = "them" if source == "system" else "me"
     segmenter = segmenter or Segmenter()
     warm_up()
-    tap = subprocess.Popen([str(AUDIOTAP), source], stdout=subprocess.PIPE)
+    tap = _start_audiotap(source)
     assert tap.stdout is not None
     try:
         while chunk := tap.stdout.read(FRAME * 4 * 10):  # ~300 ms per read
@@ -135,7 +160,7 @@ class StreamingTranscriber:
             time.sleep(1.0)
 
     def _run(self, on_ready=None) -> Iterator[Event]:
-        tap = subprocess.Popen([str(AUDIOTAP), self.source], stdout=subprocess.PIPE)
+        tap = _start_audiotap(self.source)
         assert tap.stdout is not None
         if on_ready:
             on_ready()
