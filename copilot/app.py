@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineE
                                QScrollArea, QSizeGrip, QVBoxLayout, QWidget)
 
 from . import material
+from . import connectors
 from . import providers
 from .answer import PreparedCopilot
 from .openai_copilot import OpenAICopilot
@@ -567,6 +568,7 @@ def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, b
 def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) -> None:
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
+    sources.extend(connectors.load_all())
     bridge.sources.emit([Path(p) for p in args.docs])
     bridge.loaded.emit(sources)
 

@@ -138,6 +138,7 @@ share path hides the window. Record which meeting app and capture mode you teste
 | `copilot/listen.py` | live listening: audio from the helper, cut into utterances |
 | `copilot/stt.py` | speech to text: mlx-whisper on macOS, faster-whisper elsewhere |
 | `copilot/material.py` | PDF, Excel and text into one prompt block |
+| `copilot/connectors/` | read-only context connectors and keychain-backed secrets |
 | `copilot/pipeline.py` | question check and answer orchestration |
 | `copilot/answer.py` | Anthropic answers, answer style and formats |
 | `copilot/openai_copilot.py` | every OpenAI-format service |
