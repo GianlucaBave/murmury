@@ -7,8 +7,11 @@ and PowerPoint slides retain their document order, and presentation notes stay w
 
 from __future__ import annotations
 
+import csv
+import html
 import posixpath
 from dataclasses import dataclass
+from io import StringIO
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -17,7 +20,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "docx", "pptx", "text"
+    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "text"
     text: str
     warning: str | None = None
 
@@ -209,6 +212,51 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="latin-1")
 
 
+def _delimiter(text: str) -> str:
+    """Pick comma, semicolon or tab from the first line, ignoring quoted text."""
+    
+    counts = {",": 0, ";": 0, "\t": 0}
+    in_quotes = False
+    for char in text:
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char in "\r\n" and not in_quotes:
+            break
+        elif char in counts and not in_quotes:
+            counts[char] += 1
+    best = max(counts, key=counts.get)
+    if counts[best] == 0 or list(counts.values()).count(counts[best]) > 1:
+        return ","
+    return best
+
+
+def _csv(path: Path) -> str:
+    """Read CSV rows as spreadsheet-style cell references."""
+
+    def column_letter(number: int) -> str:
+        letters = ""
+        while number:
+            number, remainder = divmod(number - 1, 26)
+            letters = chr(ord("A") + remainder) + letters
+        return letters
+
+    text = _text(path)
+    delimiter = "\t" if path.suffix.lower() == ".tsv" else _delimiter(text)
+    reader = csv.reader(StringIO(text, newline=""), delimiter=delimiter)
+    
+    rows = []
+    for row_number, row in enumerate(reader, start=1):
+        cells = [
+            f"{column_letter(column_number)}{row_number}={value}"
+            for column_number, value in enumerate(row, start=1)
+            if value != ""
+        ]
+        if cells:
+            rows.append(" | ".join(cells))
+
+    return "\n".join(rows)
+
+
 def load(paths: list[Path]) -> list[Source]:
     sources = []
     for path in paths:
@@ -217,6 +265,8 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "pdf"
         elif suffix in (".xlsx", ".xlsm"):
             kind = "xlsx"
+        elif suffix in (".csv", ".tsv"):
+            kind = "csv"
         elif suffix == ".docx":
             kind = "docx"
         elif suffix == ".pptx":
@@ -228,6 +278,9 @@ def load(paths: list[Path]) -> list[Source]:
                 text, warning = _pdf(path)
             elif kind == "xlsx":
                 text = _xlsx(path)
+                warning = None
+            elif kind == "csv":
+                text = _csv(path)
                 warning = None
             elif kind == "docx":
                 text = _docx(path)
@@ -248,5 +301,7 @@ def load(paths: list[Path]) -> list[Source]:
 
 
 def as_prompt(sources: list[Source]) -> str:
-    """One stable block of text: same files in, same bytes out, so the prompt cache holds."""
-    return "\n\n".join(f'<source name="{s.name}" kind="{s.kind}">\n{s.text}\n</source>' for s in sources)
+    """One stable block of text: same files in, same bytes out, so the prompt cache holds.
+    The name is escaped, so a file called 'Offer "final".pdf' or 'R&D <draft>.md' still gives a valid tag."""
+    return "\n\n".join(f'<source name="{html.escape(s.name, quote=True)}" kind="{s.kind}">\n{s.text}\n</source>'
+                         for s in sources)

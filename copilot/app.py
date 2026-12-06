@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from pathlib import Path, PurePosixPath
+from urllib.parse import parse_qs, quote, urlsplit
 
 from PySide6.QtCore import QObject, QPoint, QRect, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
@@ -29,6 +30,8 @@ from . import theme
 from .chrome import AppearanceButton, TrafficLights
 from .hotkeys import HotKeyError, HotKeys
 from .pipeline import respond
+from .viewer import SourceViewer, after_name
+from .setup import settings_store
 
 JOIN_SECONDS = 6.0  # a line this soon after the last one continues the same question
 
@@ -44,26 +47,42 @@ QScrollArea, #cards { background: transparent; border: none; }
 #cardq { color: $secondary; font-size: 12px; font-weight: 400; border-left: 2px solid $quote_bar; padding-left: 8px; }
 #carda { color: $text; font-size: 14px; }
 #cardmeta { color: $tertiary; font-size: 11px; }
+#notice { background: $card; border: 1px solid $card_border; border-radius: 6px; }
+#noticetext { color: $secondary; font-size: 11px; }
+#noticelink { color: $link; font-size: 11px; padding: 0 2px; }
+#noticelink:hover { color: $link_hover; }
+#noticeclose { color: $tertiary; font-size: 12px; padding: 0 2px; }
+#noticeclose:hover { color: $text; }
 QLineEdit { background: $input; border: 1px solid $input_border; border-radius: 6px; color: $text; padding: 4px 8px; }
 QPushButton { background: transparent; border: none; color: $secondary; font-size: 13px; padding: 0 4px; }
 QPushButton:hover { color: $link; }
 """
 
 REF = re.compile(r"\[([^\]]{1,60})\]\s*$")
-SOURCE_LINK = re.compile(r"murmury-source:(\d+)\Z")
 
 
 def source_index(reference: str, paths: list[Path]) -> int | None:
-    """Resolve a citation only when its document is unambiguous."""
+    """Resolve a citation only when its document is unambiguous.
+    The prompt gives names escaped (material.as_prompt), so a tag may echo 'Offer &quot;final&quot;.pdf':
+    it matches the file as written, or once unescaped."""
     if len(paths) == 1:
         return 0
-    for index, path in enumerate(paths):
-        name = PurePosixPath(str(path).replace("\\", "/")).name
-        if reference.casefold().startswith(name.casefold()):
-            boundary = reference[len(name):len(name) + 1]
-            if not boundary or boundary in " ,:!#[":
+    names = [PurePosixPath(str(path).replace("\\", "/")).name for path in paths]
+    for tag in dict.fromkeys((reference, html.unescape(reference))):
+        for index, name in enumerate(names):
+            if after_name(tag, name) is not None:
                 return index
     return None
+
+
+def parse_source_link(link: str) -> tuple[int, str, str] | None:
+    """The file index, the tag text and the fact line in a source link, or None if the link is not one of ours.
+    The tag and the line are only text to look for; the file is always chosen by the index."""
+    parts = urlsplit(link)
+    if parts.scheme != "murmury-source" or not parts.path.isdecimal():
+        return None
+    query = parse_qs(parts.query)
+    return int(parts.path), query.get("tag", [""])[0], query.get("line", [""])[0]
 
 
 MAX_LINES = 3  # fact lines a card shows under the SAY line: the answer style's limit, set at start
@@ -113,7 +132,8 @@ def answer_html(text: str, source_paths: list[Path] | None = None) -> str:
         index = source_index(ref.group(1), source_paths or []) if ref else None
         tag_text = (f'&nbsp;{html.escape(ref.group(1), quote=False)}&nbsp;' if ref else "")
         if index is not None:
-            tag = (f' <a href="murmury-source:{index}" style="color:{c["link"]}; text-decoration:underline;">'
+            href = f"murmury-source:{index}?tag={quote(ref.group(1), safe='')}&line={quote(plain, safe='')}"
+            tag = (f' <a href="{html.escape(href)}" style="color:{c["link"]}; text-decoration:underline;">'
                    f'<span style="background:{c["tag_bg"]}; font-size:11px;">{tag_text}</span></a>')
         else:
             tag = (f' <span style="color:{c["tag_fg"]}; background:{c["tag_bg"]}; font-size:11px;">{tag_text}</span>'
@@ -186,6 +206,14 @@ def configure_native_window(widget: QWidget, hide_from_capture: bool = True) -> 
     return _configure_macos(widget, hide_from_capture)
 
 
+def make_viewer(hide_from_capture: bool = True) -> tuple[SourceViewer, bool]:
+    """The source viewer, set up for this platform before its first show, so not a single frame of it reaches a
+    shared screen. It is reused for every click: hiding keeps its native window and this setup. Returns the viewer
+    and whether it is hidden from capture."""
+    viewer = SourceViewer()
+    return viewer, configure_native_window(viewer, hide_from_capture)
+
+
 class Bridge(QObject):
     status = Signal(str)
     warning = Signal(str)
@@ -196,6 +224,7 @@ class Bridge(QObject):
     timing = Signal(str)  # status bar after an answer
     hotkey = Signal(str)  # a global hotkey was pressed: "ask" or "clear"
     sources = Signal(object)  # selected document paths, used to resolve source tags
+    loaded = Signal(object)  # the loaded documents (material.Source), in the same order as `sources`
 
 
 class Window(QWidget):
@@ -230,6 +259,8 @@ class Window(QWidget):
         self.drag: QPoint | None = None
         self.ask = ask
         self.source_paths: list[Path] = []
+        self.loaded: list[material.Source] = []  # the documents' text, in the order of source_paths
+        self.viewer: SourceViewer | None = None  # set by main(); without it, sources open in their own app
         self.restore_window_position()
 
         panel = QFrame(self, objectName="panel")
@@ -277,6 +308,25 @@ class Window(QWidget):
         keys.addWidget(copy_all)
         keys.addWidget(QSizeGrip(panel), 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
         box.addWidget(self.heard)
+        # notice: reminder to tell others that Murmury is transcribing
+        self.notice = QFrame(objectName="notice")
+        nrow = QHBoxLayout(self.notice)
+        nrow.setContentsMargins(8, 4, 8, 4)
+        nrow.setSpacing(6)
+        self.notice_text = QLabel("Let the others on the call know Murmury is transcribing.", objectName="noticetext")
+        self.notice_dont_show = QPushButton("Don't show again", objectName="noticelink")
+        self.notice_dont_show.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notice_dont_show.clicked.connect(self.dismiss_notice_permanently)
+        self.notice_close = QPushButton("✕", objectName="noticeclose")
+        self.notice_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notice_close.clicked.connect(self.dismiss_notice_session)
+        nrow.addWidget(self.notice_text, 1)
+        nrow.addWidget(self.notice_dont_show)
+        nrow.addWidget(self.notice_close)
+        box.addWidget(self.notice)
+        self._notice_session_closed = False
+        dismissed = settings_store().value("transcription_notice_dismissed") == "true"
+        self.notice.setVisible(not dismissed)
         box.addWidget(self.scroll, 1)
         box.addWidget(self.input)
         self.keys = QWidget()
@@ -300,9 +350,22 @@ class Window(QWidget):
         bridge.meta.connect(self.on_meta)
         bridge.timing.connect(self.set_status)
         bridge.sources.connect(self.set_source_paths)
+        bridge.loaded.connect(self.set_loaded)
 
     def set_source_paths(self, paths: list[Path]) -> None:
         self.source_paths = [Path(path) for path in paths]
+
+    def set_loaded(self, sources: list[material.Source]) -> None:
+        """The documents as material.py loaded them, in the order of source_paths: the viewer shows text files from them."""
+        self.loaded = list(sources)
+
+    def dismiss_notice_session(self) -> None:
+        self._notice_session_closed = True
+        self.notice.setVisible(False)
+
+    def dismiss_notice_permanently(self) -> None:
+        settings_store().setValue("transcription_notice_dismissed", "true")
+        self.notice.setVisible(False)
 
     def set_warning(self, warning: str) -> None:
         self.warning_text = warning
@@ -313,12 +376,18 @@ class Window(QWidget):
         if self.warning_text:
             status = f"{status} | {self.warning_text}"
         self.bar.setText(status)
+        if "Listening" in status and not self._notice_session_closed and not self.compact:
+            dismissed = settings_store().value("transcription_notice_dismissed") == "true"
+            if not dismissed:
+                self.notice.setVisible(True)
 
     def toggle_compact(self) -> None:
         """Yellow: fold to the status bar only (a floating panel cannot go to the Dock); again to unfold."""
         self.compact = not self.compact
+        dismissed = settings_store().value("transcription_notice_dismissed") == "true"
         for w in (self.heard, self.scroll, self.keys):
             w.setVisible(not self.compact)
+        self.notice.setVisible(not self.compact and not self._notice_session_closed and not dismissed)
         if self.compact:
             self.normal_size = self.size()
             self.setMinimumHeight(0)
@@ -399,18 +468,24 @@ class Window(QWidget):
             self.plain[card] = text
 
     def open_source(self, link: str) -> None:
-        """Open a selected source file without trusting a model-provided filesystem path."""
-        match = SOURCE_LINK.fullmatch(link)
-        if not match:
+        """Show the cited passage in the viewer (PDF, Markdown or text), or open the file in its own app when the
+        viewer cannot show it. The file is always chosen by index from the selected documents, never by a model path."""
+        parsed = parse_source_link(link)
+        if parsed is None:
             return
-        index = int(match.group(1))
+        index, tag, line = parsed
         if index >= len(self.source_paths):
             return
         path = self.source_paths[index]
         if not path.is_file():
             self.set_status(f"Source file is no longer available: {path.name}")
             return
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+        kind = self.loaded[index].kind if index < len(self.loaded) else None
+        if self.viewer is not None and kind == "pdf":
+            self.viewer.show_pdf(path, tag)
+        elif self.viewer is not None and kind == "text":
+            self.viewer.show_text(path, tag, line, self.loaded[index].text)
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             self.set_status(f"Could not open {path.name}")
 
     def copy_card(self, card: int) -> None:
@@ -516,6 +591,7 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
     bridge.sources.emit([Path(p) for p in args.docs])
+    bridge.loaded.emit(sources)
 
     warnings = [
         f"{source.name}: {source.warning}"
@@ -615,8 +691,8 @@ def main(argv: list[str] | None = None) -> None:
                         help="the AI service whose API key answers (default: as on the setup screen)")
     parser.add_argument("--model", default=None, help="answer model (default: as on the setup screen)")
     parser.add_argument("--address", default=None,
-                        help="Ollama or LM Studio on another computer, e.g. http://mac-mini.local:11434 "
-                             "(default: as on the setup screen, else this Mac)")
+                        help="Ollama or LM Studio on another computer, e.g. http://ollama-host.local:11434 "
+                             "(default: as on the setup screen, else this computer)")
     parser.add_argument("--show-in-screenshots", action="store_true",
                         help="testing only: let screenshots and screen sharing see the window")
     args = parser.parse_args(argv)
@@ -626,12 +702,19 @@ def main(argv: list[str] | None = None) -> None:
     # keep the display awake while the copilot runs: a sleeping display stops the audio capture
     keep_awake()
     app = QApplication(sys.argv)
-    app.setFont(QFont(".AppleSystemUIFont", 13))
+    font = QFont()
+    if sys.platform == "darwin":
+        font.setFamily(".AppleSystemUIFont")
+    elif sys.platform == "win32":
+        font.setFamily("Segoe UI")
+    font.setPointSize(13)
+    app.setFont(font)
     theme.apply_saved()
-    from .setup import REPO_URL
-    menu_bar = QMenuBar()  # no parent: the Mac menu bar, there whenever Murmury is in front
-    star = menu_bar.addMenu("Help").addAction("Star Murmury on GitHub")
-    star.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
+    if sys.platform == "darwin":
+        from .setup import REPO_URL
+        menu_bar = QMenuBar()  # macOS puts the menu bar at the top of the screen
+        star = menu_bar.addMenu("Help").addAction("Star Murmury on GitHub")
+        star.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
     if not args.docs:
         from .setup import SetupDialog
 
@@ -672,6 +755,11 @@ def main(argv: list[str] | None = None) -> None:
     hidden = configure_native_window(window, hide_from_capture=not args.show_in_screenshots)
     if not hidden and not args.show_in_screenshots:
         bridge.status.emit("Warning: this window may be visible when you share your screen")
+    viewer, viewer_hidden = make_viewer(hide_from_capture=not args.show_in_screenshots)
+    if viewer_hidden or args.show_in_screenshots:  # otherwise sources keep opening in their own app
+        screen = app.primaryScreen().availableGeometry()
+        viewer.move(max(screen.left(), window.x() - viewer.width() - 12), window.y())  # left of the floating window
+        window.viewer = viewer
     hotkeys = register_global_hotkeys(window, bridge)
     app.aboutToQuit.connect(hotkeys.unregister_all)
     threading.Thread(target=start, args=(ready, holder, bridge, args), daemon=True).start()
@@ -724,9 +812,9 @@ def register_global_hotkeys(window: Window, bridge: Bridge) -> HotKeys:
 def count_answered_call() -> None:
     """One more call in which Murmury answered something (the setup screen asks for a star after the first)."""
     if ANSWERED.is_set():
-        from .setup import settings_store
+        from .setup import answered_calls, settings_store
         settings = settings_store()
-        settings.setValue("answered_calls", int(settings.value("answered_calls", 0) or 0) + 1)
+        settings.setValue("answered_calls", answered_calls(settings) + 1)
 
 
 if __name__ == "__main__":
