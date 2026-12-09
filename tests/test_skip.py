@@ -254,6 +254,71 @@ def test_a_long_reply_is_cut_in_the_list_of_wrong_lines(capsys):
     assert "..." in capsys.readouterr().out
 
 
+# -- the report helpers, directly ---------------------------------------------------------------
+
+
+def test_times_says_none_when_no_line():
+    assert s._times("Answered", []) == "Answered            none"
+
+
+def test_times_reports_the_median_slowest_and_count():
+    results = [result("a", s.ANSWER, True, 0.4), result("b", s.ANSWER, True, 1.0),
+               result("c", s.ANSWER, True, 2.5)]
+    assert s._times("Answered", results) == "Answered            median 1.00 s, slowest 2.50 s (3 lines)"
+
+
+def test_times_takes_the_average_of_the_two_middle_times_for_an_even_count():
+    results = [result("a", s.ANSWER, True, 0.4), result("b", s.ANSWER, True, 1.0)]
+    assert s._times("Answered", results) == "Answered            median 0.70 s, slowest 1.00 s (2 lines)"
+
+
+def test_times_pads_the_label_so_the_columns_line_up():
+    short = s._times("Answered", [result("a", s.ANSWER, True, 0.4)])
+    long = s._times("Time to first word", [result("a", s.ANSWER, True, 0.4)])
+    assert short.index("median") == long.index("median")
+    assert s._times("Answered", []).index("none") == s._times("Time to first word", []).index("none")
+
+
+def test_median_says_none_when_no_line():
+    assert s._median([]) == "none"
+
+
+def test_median_of_one_and_two_seconds():
+    results = [result("a", s.ANSWER, True, 1.0), result("b", s.ANSWER, True, 2.0)]
+    assert s._median(results) == "1.50 s"
+
+
+def test_median_averages_the_two_middle_times_for_an_even_count():
+    results = [result("a", s.ANSWER, True, 0.4), result("b", s.ANSWER, True, 1.0)]
+    assert s._median(results) == "0.70 s"
+
+
+def test_median_of_a_single_line_is_that_line():
+    assert s._median([result("a", s.ANSWER, True, 2.5)]) == "2.50 s"
+
+
+def test_clip_keeps_short_text_as_it_is():
+    assert s._clip("short text") == "short text"
+
+
+def test_clip_turns_runs_of_spaces_and_newlines_into_single_spaces():
+    assert s._clip("a  b\n\nc") == "a b c"
+    assert s._clip("a\t\tb") == "a b"
+    assert s._clip("  padded  ") == "padded"
+
+
+def test_clip_keeps_sixty_characters_whole_and_cuts_sixty_one():
+    assert s._clip("x" * 60) == "x" * 60
+    cut = s._clip("x" * 61)
+    assert cut == "x" * 57 + "..." and len(cut) == 60
+
+
+def test_clip_width_changes_the_limit():
+    assert s._clip("abcdefghij", width=8) == "abcde..."
+    assert s._clip("abcdefgh", width=8) == "abcdefgh"
+    assert s._clip("abc", width=8) == "abc"
+
+
 # -- building the copilot, as the app does ------------------------------------------------------
 
 
