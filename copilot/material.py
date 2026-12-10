@@ -1,8 +1,9 @@
 """The material the copilot answers from: the files chosen before the call, turned into text.
 
 PDF pages keep their page number, so an answer can point to it. Spreadsheets keep their cached
-values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Word blocks
-and PowerPoint slides retain their document order, and presentation notes stay with their slide.
+values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Word and
+OpenDocument (.odt) blocks and PowerPoint slides retain their document order, and presentation
+notes stay with their slide.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "text"
+    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "odt", "text"
     text: str
     warning: str | None = None
 
@@ -91,6 +92,88 @@ def _paragraph_text(paragraph: ET.Element, *, word: bool = False) -> str:
         elif word and element.tag in break_tags:
             parts.append("\n")
     return "".join(parts).strip()
+
+
+_ODT_TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+_ODT_TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+_ODT_OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+
+
+def _odt_inline(element: ET.Element) -> str:
+    """The text of an ODF paragraph or heading, with compressed spaces, tabs and breaks expanded."""
+    parts = [element.text or ""]
+    for child in element:
+        if child.tag == _ODT_TEXT + "s":
+            parts.append(" " * int(child.get(_ODT_TEXT + "c", "1")))
+        elif child.tag == _ODT_TEXT + "tab":
+            parts.append("\t")
+        elif child.tag == _ODT_TEXT + "line-break":
+            parts.append("\n")
+        elif child.tag == _ODT_TEXT + "note":
+            pass  # footnote bodies are not part of the sentence
+        else:
+            parts.append(_odt_inline(child))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def _odt_list(element: ET.Element) -> list[str]:
+    """One line per list item paragraph, nested lists in place."""
+    lines = []
+    for item in element:
+        if item.tag not in (_ODT_TEXT + "list-item", _ODT_TEXT + "list-header"):
+            continue
+        for child in item:
+            if child.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+                if text := _odt_inline(child).strip():
+                    lines.append(text)
+            elif child.tag == _ODT_TEXT + "list":
+                lines.extend(_odt_list(child))
+    return lines
+
+
+def _odt_table(element: ET.Element) -> list[str]:
+    rows = []
+    for row in element.iter(_ODT_TABLE + "table-row"):
+        cells = []
+        for cell in row:
+            if cell.tag != _ODT_TABLE + "table-cell":
+                continue
+            paragraphs = [
+                text
+                for paragraph in cell.iter()
+                if paragraph.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h")
+                if (text := _odt_inline(paragraph).strip())
+            ]
+            cells.append(" ".join(paragraphs))
+        if any(cells):
+            rows.append(" | ".join(cells))
+    return rows
+
+
+def _odt_blocks(container: ET.Element) -> list[str]:
+    blocks = []
+    for block in container:
+        if block.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+            if text := _odt_inline(block).strip():
+                blocks.append(text)
+        elif block.tag == _ODT_TEXT + "list":
+            if lines := _odt_list(block):
+                blocks.append("\n".join(lines))
+        elif block.tag == _ODT_TABLE + "table":
+            if rows := _odt_table(block):
+                blocks.append("\n".join(rows))
+        elif block.tag == _ODT_TEXT + "section":
+            blocks.extend(_odt_blocks(block))
+    return blocks
+
+
+def _odt(path: Path) -> str:
+    """OpenDocument text (LibreOffice .odt): a zip whose content.xml holds the body."""
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    body = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}text")
+    return "\n\n".join(_odt_blocks(body)) if body is not None else ""
 
 
 def _docx(path: Path) -> str:
@@ -271,6 +354,8 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "docx"
         elif suffix == ".pptx":
             kind = "pptx"
+        elif suffix == ".odt":
+            kind = "odt"
         else:
             kind = "text"
         try:
@@ -287,6 +372,9 @@ def load(paths: list[Path]) -> list[Source]:
                 warning = None
             elif kind == "pptx":
                 text = _pptx(path)
+                warning = None
+            elif kind == "odt":
+                text = _odt(path)
                 warning = None
             else:
                 text = _text(path)
