@@ -153,6 +153,38 @@ def test_file_picker_offers_and_accepts_tsv(dialog, tmp_path, monkeypatch):
 
     assert dialog.paths() == [str(path)]
     assert dialog.left_out_label.isHidden()
+
+
+def test_drop_accepts_rtf(dialog, tmp_path):
+    path = tmp_path / "notes.RTF"
+    path.write_text(r"{\rtf1\ansi Notes}", encoding="ascii")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path))])
+    event = QDropEvent(
+        QPointF(), Qt.DropAction.CopyAction, mime,
+        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+    )
+
+    dialog.dropEvent(event)
+
+    assert dialog.paths() == [str(path)]
+    assert dialog.left_out_label.isHidden()
+
+
+def test_file_picker_offers_and_accepts_rtf(dialog, tmp_path, monkeypatch):
+    path = tmp_path / "notes.rtf"
+    path.write_text(r"{\rtf1\ansi Notes}", encoding="ascii")
+
+    def select_rtf(_parent, _caption, _directory, name_filter):
+        assert "*.rtf" in name_filter
+        return [str(path)], name_filter
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileNames", select_rtf)
+
+    dialog.add_files()
+
+    assert dialog.paths() == [str(path)]
+    assert dialog.left_out_label.isHidden()
     
     
 def test_previous_warning_disappears_when_next_selection_is_valid(

@@ -21,7 +21,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "odt", "text"
+    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "odt", "rtf", "text"
     text: str
     warning: str | None = None
 
@@ -174,6 +174,208 @@ def _odt(path: Path) -> str:
         root = ET.fromstring(archive.read("content.xml"))
     body = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}text")
     return "\n\n".join(_odt_blocks(body)) if body is not None else ""
+
+
+def _rtf(path: Path) -> str:
+    """Extract plain text from an RTF document, ignoring non-text destinations."""
+    data = path.read_bytes()
+    if not data:
+        return ""
+
+    destinations = {
+        "colortbl",
+        "fonttbl",
+        "info",
+        "pict",
+        "stylesheet",
+    }
+    # Each entry holds skip, Unicode fallback count, code page, and group-start state.
+    groups: list[tuple[bool, int, str, bool]] = [(False, 1, "cp1252", False)]
+    output = []
+    text_bytes = bytearray()
+
+    def flush_text() -> None:
+        if text_bytes:
+            output.append(text_bytes.decode(groups[-1][2], errors="replace"))
+            text_bytes.clear()
+
+    def skip_fallback(index: int, count: int) -> int:
+        while count and index < len(data):
+            char = data[index]
+            if char in (ord("{"), ord("}")):
+                break
+            if char != ord("\\"):
+                index += 1
+            elif index + 1 >= len(data):
+                break
+            elif data[index + 1] == ord("'"):
+                if index + 3 >= len(data):
+                    raise ValueError("incomplete RTF hex escape")
+                try:
+                    int(data[index + 2 : index + 4], 16)
+                except ValueError as error:
+                    raise ValueError("invalid RTF hex escape") from error
+                index += 4
+            elif (
+                ord("A") <= data[index + 1] <= ord("Z")
+                or ord("a") <= data[index + 1] <= ord("z")
+            ):
+                index += 2
+                while index < len(data) and (
+                    ord("A") <= data[index] <= ord("Z")
+                    or ord("a") <= data[index] <= ord("z")
+                ):
+                    index += 1
+                if index < len(data) and data[index] in (ord("-"), ord("+")):
+                    index += 1
+                while index < len(data) and ord("0") <= data[index] <= ord("9"):
+                    index += 1
+                if index < len(data) and data[index] == ord(" "):
+                    index += 1
+            else:
+                index += 2
+            count -= 1
+        return index
+
+    index = 0
+    while index < len(data):
+        char = data[index]
+        skip, unicode_fallback, codepage, at_group_start = groups[-1]
+
+        if char == ord("{"):
+            flush_text()
+            groups.append((skip, unicode_fallback, codepage, True))
+            index += 1
+            continue
+        if char == ord("}"):
+            flush_text()
+            if len(groups) == 1:
+                raise ValueError("unmatched RTF closing brace")
+            groups.pop()
+            index += 1
+            continue
+        if char in (ord("\r"), ord("\n"), ord("\t")):
+            index += 1
+            continue
+        if char != ord("\\"):
+            if at_group_start and char == ord(" "):
+                index += 1
+                continue
+            if not skip:
+                text_bytes.append(char)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+            index += 1
+            continue
+
+        if index + 1 >= len(data):
+            raise ValueError("incomplete RTF control")
+        symbol = data[index + 1]
+        if symbol == ord("'"):
+            if index + 3 >= len(data):
+                raise ValueError("incomplete RTF hex escape")
+            try:
+                value = int(data[index + 2 : index + 4], 16)
+            except ValueError as error:
+                raise ValueError("invalid RTF hex escape") from error
+            if not skip:
+                text_bytes.append(value)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+            index += 4
+            continue
+
+        if ord("A") <= symbol <= ord("Z") or ord("a") <= symbol <= ord("z"):
+            name_start = index + 1
+            index = name_start
+            while index < len(data) and (
+                ord("A") <= data[index] <= ord("Z")
+                or ord("a") <= data[index] <= ord("z")
+            ):
+                index += 1
+            name = data[name_start:index].decode("ascii").lower()
+            number_start = index
+            if index < len(data) and data[index] in (ord("-"), ord("+")):
+                index += 1
+            while index < len(data) and ord("0") <= data[index] <= ord("9"):
+                index += 1
+            number = int(data[number_start:index]) if index > number_start else None
+            if index < len(data) and data[index] == ord(" "):
+                index += 1
+
+            if at_group_start and name in destinations:
+                skip = True
+            elif at_group_start:
+                at_group_start = False
+
+            if name == "bin":
+                if number is None or number < 0 or index + number > len(data):
+                    raise ValueError("invalid RTF binary data length")
+                if not skip:
+                    flush_text()
+                index += number
+            elif not skip:
+                if name in ("ansi", "mac", "pc", "pca"):
+                    flush_text()
+                    codepage = {
+                        "ansi": "cp1252",
+                        "mac": "mac_roman",
+                        "pc": "cp437",
+                        "pca": "cp850",
+                    }[name]
+                elif name == "ansicpg" and number is not None:
+                    flush_text()
+                    codepage = {10000: "mac_roman", 65001: "utf-8"}.get(
+                        number, f"cp{number}"
+                    )
+                    try:
+                        b"".decode(codepage)
+                    except LookupError as error:
+                        raise ValueError(f"unsupported RTF code page: {number}") from error
+                elif name == "uc" and number is not None:
+                    if number < 0:
+                        raise ValueError("invalid RTF Unicode fallback count")
+                    unicode_fallback = number
+                elif name == "u":
+                    if number is None:
+                        raise ValueError("RTF Unicode escape has no value")
+                    flush_text()
+                    output.append(chr(number & 0xFFFF))
+                    index = skip_fallback(index, unicode_fallback)
+                elif name in ("par", "line"):
+                    flush_text()
+                    output.append("\n")
+                elif name == "tab":
+                    flush_text()
+                    output.append("\t")
+
+            groups[-1] = (skip, unicode_fallback, codepage, at_group_start)
+            continue
+
+        index += 2
+        if symbol == ord("*"):
+            if at_group_start:
+                groups[-1] = (True, unicode_fallback, codepage, True)
+        elif symbol in (ord("\\"), ord("{"), ord("}")):
+            if not skip:
+                text_bytes.append(symbol)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+        elif symbol == ord("~") and not skip:
+            flush_text()
+            output.append("\u00a0")
+        elif symbol == ord("_") and not skip:
+            flush_text()
+            output.append("\u2011")
+        elif symbol == ord("-"):
+            pass
+
+    flush_text()
+    if len(groups) != 1:
+        raise ValueError("unclosed RTF group")
+    return "".join(output).encode("utf-16-le", "surrogatepass").decode(
+        "utf-16-le", "replace"
+    )
 
 
 def _docx(path: Path) -> str:
@@ -356,6 +558,8 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "pptx"
         elif suffix == ".odt":
             kind = "odt"
+        elif suffix == ".rtf":
+            kind = "rtf"
         else:
             kind = "text"
         try:
@@ -375,6 +579,9 @@ def load(paths: list[Path]) -> list[Source]:
                 warning = None
             elif kind == "odt":
                 text = _odt(path)
+                warning = None
+            elif kind == "rtf":
+                text = _rtf(path)
                 warning = None
             else:
                 text = _text(path)
