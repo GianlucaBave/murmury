@@ -145,6 +145,22 @@ Confirm from the other device that the Murmury-style test window is absent while
 is visible. The GDI screenshot check alone does not prove that every meeting application's screen
 share path hides the window. Record which meeting app and capture mode you tested.
 
+### Build for Windows
+
+One script builds the app a user downloads: `dist\Murmury-<version>-windows-x64.zip`, a folder with
+`Murmury.exe` inside. It needs uv and a C++ compiler (Visual Studio Build Tools with "Desktop development
+with C++", or MinGW-w64 `g++`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+```
+
+It builds the audio helper, the icon and the version info, runs PyInstaller with
+`packaging/murmury-windows.spec`, then starts the built app in a self-check mode that loads every part of
+it and transcribes a second of silence with the smallest speech model (`-SkipSpeechCheck` skips that
+download). The release build comes from the same script, run by the maintainer through the hand-started
+"Windows build" workflow; binaries built elsewhere are never published.
+
 ## Where things live
 
 | Path | What |
