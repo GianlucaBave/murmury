@@ -7,16 +7,15 @@ Nothing is written to disk.
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
 
-from .audio import AUDIOTAP, FRAME, SAMPLE_RATE, open_source
+from .stt import transcribe
 
-MODEL = "mlx-community/whisper-large-v3-turbo"
+from .audio import AUDIOTAP, FRAME, SAMPLE_RATE, AudioHelperError, open_source  # noqa: F401 (re-exported)
 
 
 @dataclass(frozen=True)
@@ -55,33 +54,6 @@ class Segmenter:
                     yield np.concatenate(speech)
 
 
-def _skip_word_timing() -> None:
-    """mlx-whisper imports numba and scipy only for word-level timestamps, which this tool never asks for.
-    A stand-in module keeps them (and about 160 MB) out of the packaged app."""
-    if "mlx_whisper.timing" in sys.modules:
-        return
-    import types
-
-    stub = types.ModuleType("mlx_whisper.timing")
-
-    def add_word_timestamps(*args, **kwargs):
-        raise RuntimeError("word timestamps are not included in Murmury")
-
-    stub.add_word_timestamps = add_word_timestamps
-    sys.modules["mlx_whisper.timing"] = stub
-
-
-def transcribe(audio: np.ndarray, vocabulary: str = "") -> str:
-    """`vocabulary`: names and terms the model would otherwise mishear, comma separated
-    (without it, an uncommon company name came out as a common word in testing)."""
-    _skip_word_timing()
-    import mlx_whisper  # heavy import, kept out of module load
-
-    result = mlx_whisper.transcribe(audio, path_or_hf_repo=MODEL, condition_on_previous_text=False,
-                                    initial_prompt=vocabulary or None)
-    return result["text"].strip()
-
-
 def warm_up() -> None:
     """Load the model before the call, so the first question does not wait for it."""
     transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32))
@@ -92,7 +64,7 @@ def listen(source: str = "system", segmenter: Segmenter | None = None, vocabular
     speaker = "them" if source == "system" else "me"
     segmenter = segmenter or Segmenter()
     warm_up()
-    with open_source(source) as stream:
+    with open_source(source, chunk_frames=10) as stream:  # ~300 ms per read
         for chunk in stream:
             for speech in segmenter.feed(chunk):
                 ended = time.perf_counter()
@@ -161,7 +133,7 @@ class StreamingTranscriber:
         last_partial = ("", 0)  # text, samples covered
         next_partial = self.partial_every
         started = 0.0
-        with open_source(self.source) as stream:
+        with open_source(self.source, chunk_frames=3) as stream:  # ~90 ms per read
             if on_ready:
                 on_ready()
             for chunk in stream:

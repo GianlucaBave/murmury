@@ -40,7 +40,7 @@
 <td width="33%" align="center" valign="top">
 <img src="docs/assets/elf-paper.png" height="140" alt="">
 <h3>Answers from your documents</h3>
-PDF, Excel, Word, PowerPoint and notes. Every line names its source: page, sheet, cell. If your documents don't say, the window says so instead of guessing.
+PDF, Excel, Word, PowerPoint, LibreOffice (.odt) and notes. Every line names its source: page, sheet, cell. If your documents don't say, the window says so instead of guessing.
 </td>
 <td width="33%" align="center" valign="top">
 <img src="docs/assets/elf-sly.png" height="140" alt="">
@@ -97,6 +97,8 @@ Prefer the source? See [For developers](#for-developers).
   the model, together with your documents.
 - **Answers come from your documents only.** Every bullet names its source (section, table, sheet
   and cell). If the documents do not answer the question, the window says so instead of guessing.
+  Click a source to check it: a PDF opens at the cited page, notes at the cited section with the line
+  highlighted, in a small viewer that screen sharing does not show either.
 
 ## Privacy and screen sharing
 
@@ -254,11 +256,12 @@ uv run python -m copilot.listen system
 |---|---|
 | `audiotap/main.swift` | Captures system audio (`audiotap system`) or the microphone (`audiotap mic`) and streams raw float32, 16 kHz mono to stdout |
 | `copilot/listen.py` | Cuts the audio into utterances and transcribes them locally (mlx-whisper, `whisper-large-v3-turbo`) |
-| `copilot/material.py` | Turns chosen PDF, Excel, Word, PowerPoint and text files into one cached block; pages, sheets, tables and slides keep their source structure |
+| `copilot/material.py` | Turns chosen PDF, Excel, Word, PowerPoint, OpenDocument (.odt) and text files into one cached block; pages, sheets, tables and slides keep their source structure |
 | `copilot/answer.py` | Question check and answers through the Claude API, with the material in the prompt cache; answers prepared before the call |
 | `copilot/pipeline.py` | Runs the question check and the live answer in parallel and decides what the window shows |
 | `copilot/setup.py` | The setup screen: documents, kind of call, names to transcribe, model |
 | `copilot/app.py` | The floating window, always on top and excluded from screen sharing |
+| `copilot/viewer.py` | The source viewer: a clicked source opens at the cited PDF page or Markdown/text section, also excluded from screen sharing |
 | `evals/run.py` | Test bench: fixed questions, rule checks and a model grader |
 | `docs/architecture.html` | Diagrams: where each part runs, the audio path, the timeline, the window |
 
@@ -351,6 +354,11 @@ trying it with a service other than Anthropic and reporting what breaks
 ([#3](https://github.com/GianlucaBave/murmury/issues/3)), or improving the answer instructions in
 `copilot/answer.py` and measuring the change with `evals/run.py` on your own cases
 (`evals/cases.example.json` shows the format).
+
+**Learn by contributing.** Students and newcomers: [LEARNING.md](LEARNING.md) is a path through the real
+code in four tracks (tests, answer evals, desktop features, the Windows port), each with what you learn,
+the files to read first and the open issues to start from. Most level 1 issues need no Mac.
+Instructors: [TEACHING.md](TEACHING.md) explains how to bring a class.
 
 ## License
 
