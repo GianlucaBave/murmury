@@ -2,15 +2,17 @@
   <img src="docs/assets/banner.png" alt="Murmury: a small elf for big calls. Live answers from your own documents, hidden from screen sharing." width="100%">
 </p>
 
-<h1 align="center">The open-source Cluely alternative for Mac</h1>
+<h1 align="center">The open-source AI harness for calls</h1>
 
 <p align="center">
-  Live answers from your own documents during Zoom, Meet and Teams calls,<br>
-  in a small window that screen sharing doesn't capture.
+  Your call's audio, your model, your documents.<br>
+  Live answers with their source during Zoom, Meet and Teams calls, in a window screen sharing doesn't capture.<br>
+  For Mac and Windows. The open-source Cluely alternative.
 </p>
 
 <p align="center">
-  <a href="https://github.com/GianlucaBave/murmury/releases/latest/download/Murmury.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-Murmury.dmg-1fa463?style=for-the-badge&logo=apple&logoColor=white" alt="Download Murmury for Mac"></a><br>
+  <a href="https://github.com/GianlucaBave/murmury/releases/latest/download/Murmury.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-Murmury.dmg-1fa463?style=for-the-badge&logo=apple&logoColor=white" alt="Download Murmury for Mac"></a>
+  <a href="https://github.com/GianlucaBave/murmury/releases/latest/download/Murmury-Windows.zip"><img src="https://img.shields.io/badge/Download_for_Windows-Murmury.zip-1fa463?style=for-the-badge&logo=windows&logoColor=white" alt="Download Murmury for Windows"></a><br>
   <sub>If Murmury helps you, a ⭐ helps others find it.</sub>
 </p>
 
@@ -18,6 +20,7 @@
   <a href="https://github.com/GianlucaBave/murmury/releases/latest"><img src="https://img.shields.io/github/v/release/GianlucaBave/murmury?color=1fa463&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-1fa463" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-0e2a1d" alt="macOS, Apple Silicon">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0e2a1d" alt="Windows 10 and 11">
   <a href="https://github.com/GianlucaBave/murmury/stargazers"><img src="https://img.shields.io/github/stars/GianlucaBave/murmury?style=social" alt="GitHub stars"></a>
 </p>
 
@@ -50,13 +53,18 @@ You see the answers, the others see your slides. Measured, not promised: 0 px of
 <td width="33%" align="center" valign="top">
 <img src="docs/assets/elf-whisper.png" height="140" alt="">
 <h3>Private by design</h3>
-Speech is transcribed on your Mac with Whisper. No bot joins the call and nothing is saved. With Ollama or LM Studio on this Mac, nothing leaves the Mac at all.
+Speech is transcribed on your computer with Whisper. No bot joins the call and nothing is saved. With Ollama or LM Studio on your computer, nothing leaves it at all.
 </td>
 </tr>
 </table>
 
+**A harness, not another AI.** Murmury is an audio harness for calls: it takes the call's audio, transcribes
+it on your computer, runs the real questions through the model you choose with the documents you trust, and
+brings the answer back while the call is still going. Swap the model or the documents any time.
+
 **Your AI, your choice.** Use your own key for Claude, OpenAI, Gemini, Grok (xAI), Groq, Mistral or
-OpenRouter, or a model you run yourself, on your Mac or another computer, through Ollama or LM Studio.
+OpenRouter, a model you run yourself on your computer or another one through Ollama or LM Studio, or your
+company's own OpenAI-compatible server.
 Gemini, Groq and OpenRouter have free tiers; local models cost nothing.
 
 **Free and open source** (GPL-3.0).
@@ -65,15 +73,15 @@ Gemini, Groq and OpenRouter have free tiers; local models cost nothing.
 
 1. **Download** [Murmury.dmg](https://github.com/GianlucaBave/murmury/releases/latest) and drag it to
    Applications. Needs a Mac with Apple Silicon (M1 or newer) and macOS 13 or later.
-2. **Open it once from Settings.** The build is not notarized yet, so the first time macOS blocks it:
+2. **Open it once from Settings.** The first time, macOS asks you to confirm:
    System Settings, Privacy & Security, "Open Anyway". Then allow **Screen & System Audio Recording**.
 3. **Start a call.** Add your documents, pick an AI service (or Ollama / LM Studio), press
    **Start Listening**. The speech model (about 1.6 GB) downloads the first time.
 
-**On Windows 10/11 (64-bit, beta):** download
+**On Windows 10/11 (64-bit):** download
 [Murmury-Windows.zip](https://github.com/GianlucaBave/murmury/releases/latest/download/Murmury-Windows.zip),
-right click, Extract All, and double click `Murmury.exe` in the `Murmury` folder. The build is not signed yet:
-the first time, SmartScreen says "Windows protected your PC": More info, Run anyway. The speech model (about
+right click, Extract All, and double click `Murmury.exe` in the `Murmury` folder. The
+first time, SmartScreen says "Windows protected your PC": More info, Run anyway. The speech model (about
 460 MB) downloads the first time you press Start Listening.
 
 **Try it without a call:** start Murmury with [`docs/demo/q3-review.md`](docs/demo/q3-review.md) as the
@@ -412,7 +420,7 @@ expected to use API keys rather than a Claude subscription login.
 The full list, with what is done, is in [issue #10](https://github.com/GianlucaBave/murmury/issues/10). The goal
 for the end of 2026: an open-source, local-first harness for calls that a company can download, run with its own
 model, and connect to its own documents and tools. 0.2 brought the first part: your own server, settings IT
-fixes for everyone, company documents through MCP, and the Windows app (beta).
+fixes for everyone, company documents through MCP, and the Windows app.
 
 Now, by 31 December:
 - Windows: the screen kept awake during a call ([#143](https://github.com/GianlucaBave/murmury/issues/143))
