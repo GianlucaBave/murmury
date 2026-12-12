@@ -20,6 +20,7 @@ from copilot import managed, providers, theme
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("MURMURY_MANAGED_CONFIG", str(tmp_path / "none.json"))
+    monkeypatch.setenv("MURMURY_MCP_CONFIG", str(tmp_path / "no-mcp.json"))  # never the user's own servers
     monkeypatch.setenv("MURMURY_TEST_SETTINGS", "1")
     monkeypatch.delenv("MURMURY_CUSTOM_API_KEY", raising=False)
     monkeypatch.setitem(sys.modules, "keyring", SimpleNamespace(get_password=lambda service, account: None))

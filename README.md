@@ -231,6 +231,42 @@ certificate. A file that exists but cannot be read stops every service and says 
 typo never sends documents to a cloud service. To try a file without installing it, point
 `MURMURY_MANAGED_CONFIG` at it.
 
+#### Your company's documents through MCP
+
+Murmury can read context from MCP servers before a call: a shared folder, SharePoint, mail, a wiki, whatever
+the company already exposes through the [Model Context Protocol](https://modelcontextprotocol.io). It is
+read-only: Murmury reads resources, and calls a tool only when the server marks it read-only
+(`readOnlyHint`), so it cannot write, send or delete anything. Each person connects with their own
+credentials, so a call sees only what they may already see. What it reads stays in memory and becomes call
+material next to the documents you dropped.
+
+List the servers in `mcp.json`, in the shape other MCP apps use (macOS
+`~/Library/Application Support/Murmury/mcp.json`, Windows `%APPDATA%\Murmury\mcp.json`, Linux
+`~/.config/murmury/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "handbook": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me/Handbook"],
+      "tools": [{"name": "read_text_file", "arguments": {"path": "/Users/me/Handbook/pricing.md"}, "title": "Pricing"}]
+    },
+    "wiki": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": {"Authorization": "Bearer ${keychain:wiki-token}"}
+    }
+  }
+}
+```
+
+For each server Murmury reads every resource it lists, the resources named in `"resources"` (URIs), and the
+output of the tools named in `"tools"`. `${env:NAME}` takes a value from the environment and
+`${keychain:NAME}` from the credential store (service `murmury-connectors`, account `mcp:NAME`), so no token
+sits in the file. At most 50 resources and 300,000 characters per server; anything beyond that is left out with a
+warning. IT can list the servers for everyone as `"mcp_servers"` in `managed.json` (same shape as
+`"mcpServers"`); when the file is locked, people's own `mcp.json` is ignored.
+
 ### Setup
 
 ```bash
