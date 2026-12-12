@@ -198,6 +198,39 @@ Ollama listens only on `localhost` by default. On the other computer, open it to
 Do this only on a network you trust: anyone who can reach that port can use the server, and Ollama has no
 login. You can try it on one computer: start Ollama that way and enter your own Mac's name, `http://<name>.local:11434`.
 
+#### Your company's own server
+
+A company that runs its own model (vLLM, TGI, LiteLLM, Ollama or any server that speaks the OpenAI chat
+format, on its own machines or in a data centre it rents) chooses **Your own server · OpenAI-compatible** and
+enters the server's address, like `https://llm.example.com/v1`. If the server asks for a key or token, press
+**Add key**: it is kept in the credential store, or read from `MURMURY_CUSTOM_API_KEY`. Transcription stays on
+the computer; the question text and the documents go only to that server.
+
+IT can fix this for everyone with one JSON file, put on each computer with MDM, Intune or Group Policy:
+
+| System  | Path |
+|---------|------|
+| macOS   | `/Library/Application Support/Murmury/managed.json` |
+| Windows | `%ProgramData%\Murmury\managed.json` |
+| Linux   | `/etc/murmury/managed.json` |
+
+```json
+{
+  "provider": "custom",
+  "address": "https://llm.example.com/v1",
+  "model": "qwen3-32b",
+  "ca_bundle": "/Library/Application Support/Murmury/company-ca.pem"
+}
+```
+
+With this file the setup screen offers only that server, its address cannot be changed, and Murmury sends no
+request to murmury.pages.dev (the suggested-models list). Optional keys: `allowed_providers` (a list of the
+services people may pick, default only `provider`), `locked` (default `true`) and `block_outside_requests`
+(default `true`). `ca_bundle` is the company's certificate authority for an `https://` server with an internal
+certificate. A file that exists but cannot be read stops every service and says why on the setup screen, so a
+typo never sends documents to a cloud service. To try a file without installing it, point
+`MURMURY_MANAGED_CONFIG` at it.
+
 ### Setup
 
 ```bash

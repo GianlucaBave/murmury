@@ -21,7 +21,7 @@ from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenuBar, QPushButton,
                                QScrollArea, QSizeGrip, QVBoxLayout, QWidget)
 
-from . import material
+from . import managed, material
 from . import connectors
 from . import providers
 from .answer import PreparedCopilot
@@ -608,6 +608,12 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
         bridge.warning.emit(summary)
 
     text = material.as_prompt(sources)
+    company = managed.load()
+    if company and not company.allows(args.provider):  # the setup screen enforces it too; this is the last check
+        bridge.status.emit(company.error or f"Your organization doesn't allow {providers.provider(args.provider).name}")
+        return
+    if company and company.locked and company.provider == args.provider and company.address:
+        args.address = company.address
     try:
         service = providers.with_address(providers.provider(args.provider), args.address)
     except ValueError as error:  # an address that is not http:// or https://
@@ -697,14 +703,15 @@ def main(argv: list[str] | None = None) -> None:
                         help="the AI service whose API key answers (default: as on the setup screen)")
     parser.add_argument("--model", default=None, help="answer model (default: as on the setup screen)")
     parser.add_argument("--address", default=None,
-                        help="Ollama or LM Studio on another computer, e.g. http://ollama-host.local:11434 "
-                             "(default: as on the setup screen, else this computer)")
+                        help="Ollama or LM Studio on another computer, e.g. http://ollama-host.local:11434, or your "
+                             "own OpenAI-compatible server (default: as on the setup screen, else this computer)")
     parser.add_argument("--show-in-screenshots", action="store_true",
                         help="testing only: let screenshots and screen sharing see the window")
     args = parser.parse_args(argv)
 
     import os
 
+    managed.apply_environment()  # the company's certificate authority, if its IT set one
     # keep the display awake while the copilot runs: a sleeping display stops the audio capture
     keep_awake()
     app = QApplication(sys.argv)
@@ -736,7 +743,10 @@ def main(argv: list[str] | None = None) -> None:
         from .setup import default_provider, load_style, settings_store
         args.style = load_style()
         args.provider = args.provider or default_provider()
-        args.model = args.model or settings_store().value(f"model_{args.provider}") or "claude-sonnet-5-5"
+        company = managed.load()
+        fixed_model = company.model if company and company.provider == args.provider else ""
+        args.model = (args.model or fixed_model or settings_store().value(f"model_{args.provider}")
+                      or "claude-sonnet-5-5")
         args.address = args.address or settings_store().value(f"address_{args.provider}") or ""
     global MAX_LINES, FORMAT
     MAX_LINES = args.style.lines

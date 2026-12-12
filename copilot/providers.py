@@ -34,6 +34,7 @@ class Provider:
     hide: tuple[str, ...] = ()           # models that cannot write a chat answer
     options: dict = field(default_factory=dict)  # extra request fields this service accepts
     key_required: bool = True            # False: a server on this computer (Ollama, LM Studio), no key
+    takes_key: bool = False              # a server you run that may still want a key or token (your own server)
 
 
 COMMON_HIDE = (r"embed", r"whisper", r"tts", r"transcribe", r"audio", r"realtime", r"image", r"dall-e",
@@ -74,6 +75,11 @@ PROVIDERS: list[Provider] = [
              key_required=False, free=LOCAL_HINT, prefer=LOCAL_PREFER, hide=COMMON_HIDE),
     Provider("lm-studio", "LM Studio · local", "http://localhost:1234/v1", "No key required", "",
              key_required=False, free=LOCAL_HINT, prefer=LOCAL_PREFER, hide=COMMON_HIDE),
+    # any OpenAI-compatible server a company runs itself (vLLM, TGI, Ollama, LiteLLM...), on its own machines or
+    # in a data centre it rents: the address is required, a key or token only if the server asks for one
+    Provider("custom", "Your own server · OpenAI-compatible", "", "its key or token, if it needs one", "",
+             env=("MURMURY_CUSTOM_API_KEY",), key_required=False, takes_key=True,
+             free="your own server: documents and answers stay on it", prefer=LOCAL_PREFER, hide=COMMON_HIDE),
 ]
 BY_ID = {p.id: p for p in PROVIDERS}
 DEFAULT = "anthropic"
@@ -85,6 +91,7 @@ def provider(provider_id: str | None) -> Provider:
 
 # local servers: Ollama or LM Studio, on this computer by default, or on another computer you trust
 ADDRESS_ERROR = "Use an address that starts with http:// or https://, like http://ollama-host.local:11434"
+ADDRESS_MISSING = "Enter your server's address, like https://llm.example.com/v1"
 
 
 def normalize_address(text: str | None, default: str) -> str:
@@ -113,7 +120,10 @@ def with_address(p: Provider, address: str | None) -> Provider:
     """The same service at another address. Only the local servers take one; for the others it is ignored."""
     if p.key_required or p.base_url is None:
         return p
-    return replace(p, base_url=normalize_address(address, p.base_url))
+    base_url = normalize_address(address, p.base_url)
+    if not base_url:  # your own server has no default address
+        raise ValueError(ADDRESS_MISSING)
+    return replace(p, base_url=base_url)
 
 
 # API keys: the environment first, then the operating system's credential store (saved on the setup screen)
@@ -131,7 +141,7 @@ _keychain_cache: dict[str, str | None] = {}  # one credential-store read per ser
 def api_key(provider_id: str) -> tuple[str | None, str]:
     """The key for this service and where it came from."""
     p = provider(provider_id)
-    if not p.key_required:
+    if not p.key_required and not p.takes_key:
         return None, ""
     for name in p.env:
         if os.environ.get(name):
@@ -184,6 +194,9 @@ _recommended: tuple[float, dict] = (0.0, {})
 def recommended() -> dict[str, list[str]]:
     """{provider id: [model ids or patterns, best first]} from the site, at most one fetch a day."""
     global _recommended
+    from . import managed
+    if not managed.outside_requests_allowed():  # IT asked for no request outside the company
+        return {}
     fetched, data = _recommended
     if time.time() - fetched < 86400:
         return data
@@ -219,3 +232,12 @@ def suggest(provider_id: str, models: list[str]) -> str | None:
         if matches:
             return max(matches, key=_version)
     return models[0]
+
+
+def available() -> list[Provider]:
+    """The services people may pick: all of them, or only those a managed configuration allows (managed.py)."""
+    from . import managed
+    config = managed.load()
+    if config is None:
+        return PROVIDERS
+    return [p for p in PROVIDERS if config.allows(p.id)]
