@@ -6,6 +6,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from copilot import theme
@@ -64,6 +65,18 @@ def test_every_stylesheet_token_has_a_colour_in_both_palettes():
     assert tokens - set(theme.DARK) == set(), "tokens missing from DARK"
 
 
+@pytest.mark.parametrize("dark, expected", [(False, theme.LIGHT), (True, theme.DARK)])
+def test_fill_uses_the_active_palette(monkeypatch, dark, expected):
+    monkeypatch.setattr(theme, "is_dark", lambda: dark)
+
+    assert theme.fill("$text ${accent}") == f"{expected['text']} {expected['accent']}"
+
+
+def test_fill_fails_for_a_token_missing_from_the_palette():
+    with pytest.raises(KeyError, match="missing_token"):
+        theme.fill("$missing_token")
+
+
 # ---------- saving the appearance ----------
 
 def test_set_dark_true_saves_dark(test_settings):
@@ -82,6 +95,47 @@ def test_set_dark_without_remember_saves_nothing(test_settings):
     theme.set_dark(False, remember=False)
     test_settings.sync()
     assert test_settings.value("appearance") is None
+
+
+@pytest.mark.parametrize(("current_dark", "expected"), [(False, "dark"), (True, "light")])
+def test_toggle_saves_the_opposite_appearance(monkeypatch, test_settings, current_dark, expected):
+    monkeypatch.setattr(theme, "is_dark", lambda: current_dark)
+
+    theme.toggle()
+    test_settings.sync()
+
+    assert test_settings.value("appearance") == expected
+
+
+def test_watch_calls_back_when_the_colour_scheme_changes(monkeypatch):
+    class Signal:
+        def connect(self, callback):
+            self.callback = callback
+
+        def emit(self, value):
+            self.callback(value)
+
+    class StyleHints:
+        def __init__(self):
+            self.colorSchemeChanged = Signal()
+
+    class App:
+        def styleHints(self):
+            return hints
+
+    class GuiApplication:
+        @staticmethod
+        def instance():
+            return App()
+
+    calls = []
+    hints = StyleHints()
+    monkeypatch.setattr(theme, "QGuiApplication", GuiApplication)
+    theme.watch(lambda: calls.append("changed"))
+
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)
+
+    assert calls == ["changed"]
 
 
 @pytest.mark.parametrize("saved, expected", [("dark", True), ("light", False)])
