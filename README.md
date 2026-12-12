@@ -70,6 +70,12 @@ Gemini, Groq and OpenRouter have free tiers; local models cost nothing.
 3. **Start a call.** Add your documents, pick an AI service (or Ollama / LM Studio), press
    **Start Listening**. The speech model (about 1.6 GB) downloads the first time.
 
+**On Windows 10/11 (64-bit, beta):** download
+[Murmury-Windows.zip](https://github.com/GianlucaBave/murmury/releases/latest/download/Murmury-Windows.zip),
+right click, Extract All, and double click `Murmury.exe` in the `Murmury` folder. The build is not signed yet:
+the first time, SmartScreen says "Windows protected your PC": More info, Run anyway. The speech model (about
+460 MB) downloads the first time you press Start Listening.
+
 **Try it without a call:** start Murmury with [`docs/demo/q3-review.md`](docs/demo/q3-review.md) as the
 document, press Start Listening, then run `zsh docs/demo/ask.sh`: a voice asks three questions through your
 speakers, the way the other side of a call would.
@@ -406,11 +412,11 @@ expected to use API keys rather than a Claude subscription login.
 The full list, with what is done, is in [issue #10](https://github.com/GianlucaBave/murmury/issues/10). The goal
 for the end of 2026: an open-source, local-first harness for calls that a company can download, run with its own
 model, and connect to its own documents and tools. 0.2 brought the first part: your own server, settings IT
-fixes for everyone, and company documents through MCP.
+fixes for everyone, company documents through MCP, and the Windows app (beta).
 
 Now, by 31 December:
-- The Windows app: download, unzip, double click ([#146](https://github.com/GianlucaBave/murmury/issues/146)),
-  tested in a real call ([#145](https://github.com/GianlucaBave/murmury/issues/145)).
+- Windows: the screen kept awake during a call ([#143](https://github.com/GianlucaBave/murmury/issues/143))
+  and global shortcuts ([#144](https://github.com/GianlucaBave/murmury/issues/144)).
 - MCP servers on the setup screen, without editing a file.
 - Big document sets: retrieval with embeddings from the company's own server
   ([#54](https://github.com/GianlucaBave/murmury/issues/54)).
