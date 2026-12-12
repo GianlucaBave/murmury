@@ -11,6 +11,9 @@ build/
 *.dmg
 packaging/*.iconset/
 packaging/icon-preview.png
+packaging/murmury.ico
+packaging/windows-version.txt
+audiotap/*.obj
 .env
 .wrangler/
 
