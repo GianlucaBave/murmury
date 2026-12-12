@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from copilot import listen
+from copilot import audio as audio_source, listen
 from copilot.listen import FRAME, AudioHelperError, StreamingTranscriber
 
 
@@ -34,7 +34,7 @@ class FakeSignal:
 
 def test_missing_helper_raises_clear_error_without_restarting(tmp_path, monkeypatch):
     missing = tmp_path / "audiotap"
-    monkeypatch.setattr(listen, "AUDIOTAP", missing)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", missing)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
 
     real_popen = subprocess.Popen
@@ -44,7 +44,7 @@ def test_missing_helper_raises_clear_error_without_restarting(tmp_path, monkeypa
         calls.append(args)
         return real_popen(args, **kwargs)
 
-    monkeypatch.setattr(listen.subprocess, "Popen", counting_popen)
+    monkeypatch.setattr(audio_source.subprocess, "Popen", counting_popen)
     monkeypatch.setattr(listen.time, "sleep", lambda _: pytest.fail("should not sleep/retry on missing helper"))
 
     transcriber = StreamingTranscriber("system")
@@ -65,8 +65,8 @@ def test_missing_helper_raises_clear_error_without_restarting(tmp_path, monkeypa
 @pytest.mark.parametrize("filename", ["audiotap", "audiotap.exe"])
 def test_error_message_names_platform_helper_path(tmp_path, monkeypatch, filename):
     helper = tmp_path / "audiotap" / filename
-    monkeypatch.setattr(listen, "_ROOT", tmp_path)
-    monkeypatch.setattr(listen, "AUDIOTAP", helper)
+    monkeypatch.setattr(audio_source, "_ROOT", tmp_path)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", helper)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
 
     with pytest.raises(AudioHelperError) as exc_info:
@@ -80,7 +80,7 @@ def test_error_message_names_platform_helper_path(tmp_path, monkeypatch, filenam
 def test_non_executable_helper_raises_clear_error_without_restarting(tmp_path, monkeypatch):
     helper = tmp_path / "audiotap"
     helper.write_text("#!/bin/sh\n", encoding="utf-8")
-    monkeypatch.setattr(listen, "AUDIOTAP", helper)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", helper)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
 
     calls = []
@@ -89,7 +89,7 @@ def test_non_executable_helper_raises_clear_error_without_restarting(tmp_path, m
         calls.append(args)
         raise PermissionError(13, "Permission denied", str(helper))
 
-    monkeypatch.setattr(listen.subprocess, "Popen", deny_popen)
+    monkeypatch.setattr(audio_source.subprocess, "Popen", deny_popen)
     monkeypatch.setattr(listen.time, "sleep", lambda _: pytest.fail("should not sleep/retry on PermissionError"))
 
     transcriber = StreamingTranscriber("system")
@@ -112,7 +112,7 @@ def test_non_executable_file_raises_audio_helper_error_on_posix(tmp_path, monkey
     helper = tmp_path / "audiotap"
     helper.write_text("#!/bin/sh\n", encoding="utf-8")
     helper.chmod(0o644)
-    monkeypatch.setattr(listen, "AUDIOTAP", helper)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", helper)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
 
     transcriber = StreamingTranscriber("system")
@@ -128,7 +128,7 @@ def test_non_executable_file_raises_audio_helper_error_on_posix(tmp_path, monkey
 
 def test_listen_raises_audio_helper_error_when_missing(tmp_path, monkeypatch):
     missing = tmp_path / "audiotap"
-    monkeypatch.setattr(listen, "AUDIOTAP", missing)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", missing)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
 
     with pytest.raises(AudioHelperError) as exc_info:
@@ -147,7 +147,7 @@ def test_app_start_emits_status_and_stops_when_helper_missing(tmp_path, monkeypa
     doc.write_text("hello", encoding="utf-8")
     missing = tmp_path / "audiotap"
 
-    monkeypatch.setattr(listen, "AUDIOTAP", missing)
+    monkeypatch.setattr(audio_source, "AUDIOTAP", missing)
     monkeypatch.setattr(listen, "warm_up", lambda: None)
     monkeypatch.setattr(app.material, "load", lambda paths: [SimpleNamespace(name="notes.md", warning=None)])
     monkeypatch.setattr(app.material, "as_prompt", lambda sources: "hello")
@@ -215,7 +215,7 @@ def test_existing_helper_streams_normally(monkeypatch):
             self.terminated = True
 
     tap = FakeTap()
-    monkeypatch.setattr(listen.subprocess, "Popen", lambda args, **kwargs: tap)
+    monkeypatch.setattr(audio_source.subprocess, "Popen", lambda args, **kwargs: tap)
     monkeypatch.setattr(listen, "transcribe", lambda samples, vocabulary="": f"ok:{len(samples)}")
 
     transcriber = StreamingTranscriber("system")
