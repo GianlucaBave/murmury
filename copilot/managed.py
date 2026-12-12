@@ -15,7 +15,8 @@ MURMURY_MANAGED_CONFIG points to another file (tests, trials). Without a file no
     "allowed_providers": ["custom"],               optional: the services people may pick (default: provider only)
     "ca_bundle": "/path/to/company-ca.pem",        optional: the company's certificate authority, for https
     "locked": true,                                optional (default true): people cannot change service or address
-    "block_outside_requests": true                 optional (default true): no request to murmury.pages.dev
+    "block_outside_requests": true,                optional (default true): no request to murmury.pages.dev
+    "mcp_servers": {"handbook": {"url": "..."}}    optional: the MCP servers to read (see connectors/mcp.py)
   }
 
 A file that exists but cannot be read fails closed: no service is allowed and the setup screen says why,
@@ -30,7 +31,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KEYS = {"provider", "address", "model", "allowed_providers", "ca_bundle", "locked", "block_outside_requests"}
+KEYS = {"provider", "address", "model", "allowed_providers", "ca_bundle", "locked", "block_outside_requests",
+        "mcp_servers"}
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,7 @@ class Managed:
     ca_bundle: str = ""
     locked: bool = True
     block_outside_requests: bool = True
+    mcp_servers: dict | None = None  # None: the company lists none, people may add their own
     error: str = ""  # set when the file exists but is not valid: then nothing is allowed
     unknown: tuple[str, ...] = field(default=())  # keys we did not recognise, reported but not fatal
 
@@ -85,12 +88,16 @@ def _read(path: Path) -> Managed | None:
         ca_bundle = str(data.get("ca_bundle") or "").strip()
         if ca_bundle and not Path(ca_bundle).is_file():
             raise ValueError(f"ca_bundle not found: {ca_bundle}")
+        servers = data.get("mcp_servers")
+        if servers is not None and (not isinstance(servers, dict)
+                                    or not all(isinstance(v, dict) for v in servers.values())):
+            raise ValueError('mcp_servers must look like {"name": {"command": ...} or {"url": ...}}')
         for flag in ("locked", "block_outside_requests"):
             if flag in data and not isinstance(data[flag], bool):
                 raise ValueError(f"{flag} must be true or false")
         return Managed(str(path), provider, address, str(data.get("model") or "").strip(), tuple(allowed),
                        ca_bundle, data.get("locked", True), data.get("block_outside_requests", True),
-                       unknown=tuple(sorted(set(data) - KEYS)))
+                       servers, unknown=tuple(sorted(set(data) - KEYS)))
     except (OSError, ValueError) as error:  # json.JSONDecodeError is a ValueError
         return Managed(str(path), error=f"{path}: {error}")
 
