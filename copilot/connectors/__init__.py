@@ -1,4 +1,4 @@
-﻿"""Base interfaces and registry for read-only context connectors."""
+"""Base interfaces and registry for read-only context connectors."""
 
 from __future__ import annotations
 

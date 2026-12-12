@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
@@ -46,7 +46,12 @@ def test_connector_failure_becomes_warning_source():
     assert sources[0].text == ""
 
 
-def test_missing_required_configuration_becomes_warning():
+def test_missing_required_configuration_becomes_warning(monkeypatch):
+    # a fake keyring with nothing saved, so the test never reads the real credential store
+    fake_keyring = SimpleNamespace(get_password=lambda service, account: None)
+    monkeypatch.setitem(sys.modules, "keyring", fake_keyring)
+    connectors._keychain_cache.clear()
+
     sources = connectors.load_all(connectors=(FakeConnector(),))
 
     assert len(sources) == 1
