@@ -416,9 +416,11 @@ The full list, with what is done, is in [issue #10](https://github.com/GianlucaB
 ## Contributing
 
 Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the map of the
-code, how to take an issue and the rules for AI-assisted work. Good first steps: the issues labelled
-[good first issue](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
-(for example [#16](https://github.com/GianlucaBave/murmury/issues/16), a local model on another computer),
+code, how to take an issue and the rules for AI-assisted work. We look for people who want to see Murmury
+work inside companies: a first pull request is a real piece of working code with its tests, and a draft is
+due within 3 days of taking an issue. Good first steps: a
+[level 2](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+2%22+no%3Aassignee) or
+[level 3](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+3%22+no%3Aassignee) issue,
 trying it with a service other than Anthropic and reporting what breaks
 ([#3](https://github.com/GianlucaBave/murmury/issues/3)), or improving the answer instructions in
 `copilot/answer.py` and measuring the change with `evals/run.py` on your own cases
@@ -426,7 +428,7 @@ trying it with a service other than Anthropic and reporting what breaks
 
 **Learn by contributing.** Students and newcomers: [LEARNING.md](LEARNING.md) is a path through the real
 code in four tracks (tests, answer evals, desktop features, the Windows port), each with what you learn,
-the files to read first and the open issues to start from. Most level 1 issues need no Mac.
+the files to read first and the open issues to start from. Most issues need no Mac.
 Instructors: [TEACHING.md](TEACHING.md) explains how to bring a class.
 
 ## License
