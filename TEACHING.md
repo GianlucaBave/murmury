@@ -44,5 +44,7 @@ port), what each one teaches and which files to read first.
 - Students should understand and be able to explain their change; AI-assisted work is welcome on that
   condition ([CONTRIBUTING.md](CONTRIBUTING.md) has the details).
 
-Students can also start on their own, without a reserved set: "Your first pull request in 30 minutes" in
-[CONTRIBUTING.md](CONTRIBUTING.md) takes them from clone to pull request.
+Students can also start on their own, without a reserved set: "Your first pull request" in
+[CONTRIBUTING.md](CONTRIBUTING.md) takes them from clone to pull request. The same bar applies to them:
+a first pull request is a real piece of working code with its tests, a draft within 3 days of being
+assigned and an update every 5 days.

@@ -1,13 +1,27 @@
 # Contributing to Murmury
 
-Issues, ideas and pull requests are welcome. If Murmury helps you, a star on GitHub helps others find it.
+Murmury is becoming a local-first harness that companies run with their own model, their own documents and
+their own connectors. We are looking for contributors who want to push it there and see it work inside real
+companies: people who take a real piece, ship it and come back for the next one. If Murmury helps you, a star
+on GitHub helps others find it.
 
 Here to learn? [LEARNING.md](LEARNING.md) walks through the code in four tracks, from tests to the Windows
 port.
 
-## Your first pull request in 30 minutes
+## What we expect
 
-The tests run on macOS, Windows and Linux, so most level 1 issues need no Mac (each issue says if it does).
+- **A real first contribution.** Your first pull request adds working code with its tests: as a rule of thumb,
+  at least about 150 lines that do something, not counting blank lines. A typo, a renamed variable or a few
+  tests on their own are not a first contribution. Padding a change to reach the number gets it closed.
+- **A steady pace.** Open a draft pull request within 3 days of being assigned, and push or post an update
+  at least every 5 days. Without that, the issue is unassigned and opens up for someone else.
+- **One step at a time.** One issue per person. Your next issue comes after your first pull request is merged,
+  and the bigger pieces (connectors, the Windows build, company features) go to people who have already
+  shipped one.
+
+## Your first pull request
+
+The tests run on macOS, Windows and Linux, so most issues need no Mac (each issue says if it does).
 
 1. **Sign the CLA first.** Read the short [agreement](docs/CLA.md) and sign it with your GitHub account
    on [CLA Assistant](https://cla-assistant.io/GianlucaBave/murmury) (one click). Make sure the email on
@@ -35,11 +49,12 @@ The tests run on macOS, Windows and Linux, so most level 1 issues need no Mac (e
    ```
 
    On Windows PowerShell: `$env:MURMURY_TEST_SETTINGS="1"; uv run --with pytest python -m pytest tests -q`
-4. **Pick an issue.** Choose a [level 1 issue nobody has yet](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+1%22+no%3Aassignee).
-   Each one says which files to touch, what to check and when it's done.
-5. **Claim it with a short plan.** Comment on the issue: which file you'll add or change and what you'll
-   test. We pick the clearest plan, not the first comment, and give priority to people who haven't
-   contributed yet. Wait until it is assigned to you before you write code.
+4. **Pick an issue.** Choose a [level 2](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+2%22+no%3Aassignee)
+   or [level 3](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+3%22+no%3Aassignee)
+   issue nobody has yet. Each one says which files to touch, what to check and when it's done.
+5. **Claim it with a short plan.** Comment on the issue: which files you'll add or change, what you'll
+   test, and when you'll open the draft. We pick the clearest plan, not the first comment. Wait until it is
+   assigned to you before you write code.
 6. **Open the pull request.** Run the tests again, push to a branch on your fork and open a pull request
    with "Closes #N" in the description.
 
@@ -150,7 +165,7 @@ share path hides the window. Record which meeting app and capture mode you teste
 
 ## Before you open a pull request
 
-- Keep the change small and focused; one idea per pull request.
+- Keep the change focused: one idea per pull request, complete and tested.
 - If you touch the answer instructions, run the bench on your own cases and put the before and after scores
   in the pull request: `uv run python -m evals.run path/to/cases.json` (`evals/cases.example.json` shows the
   format; a run costs a few cents to a few tens of cents of API usage).
@@ -160,9 +175,9 @@ share path hides the window. Record which meeting app and capture mode you teste
 
 ## Where to start
 
-- Issues labelled [good first issue](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
-  are small and say what "done" looks like. `level 1`, `level 2` and `level 3` tell you the size: small,
-  moderate, substantial.
+- `level 2` and `level 3` issues are the place to start: moderate and substantial pieces that say what
+  "done" looks like. `level 1` issues are small; they are for people who have already shipped a first pull
+  request.
 - No code needed: try Murmury with a service other than Anthropic (OpenAI, Gemini, Grok, Groq, Mistral,
   OpenRouter, Ollama, LM Studio) and report what works and what breaks in
   [#3](https://github.com/GianlucaBave/murmury/issues/3).
@@ -170,12 +185,12 @@ share path hides the window. Record which meeting app and capture mode you teste
 
 ## How to take an issue
 
-1. Comment on the issue with a short plan: what you'll change and how you'll test it. It's not first come,
-   first served: the issue goes to the clearest plan, and when plans are close, to someone who hasn't
-   contributed yet. We usually assign within a day or two.
-2. One issue at a time, please, so others get a chance too.
-3. Open a pull request within a week, even a draft. If you need more time, say so in the issue; without news
-   for a week, the issue opens up again.
+1. Comment on the issue with a short plan: what you'll change, how you'll test it and when you'll open the
+   draft. It's not first come, first served: the issue goes to the clearest plan, and when plans are close,
+   to someone who has already shipped good work here. We usually assign within a day or two.
+2. One issue at a time; the next one after your pull request is merged.
+3. Open a draft pull request within 3 days, and push or post an update at least every 5 days. Without that,
+   the issue is unassigned and opens up again.
 4. Link the issue in the pull request ("Closes #11").
 
 Taking part in Winter of Code Social? Nothing extra to do: we add the `wocs` and level labels to your pull
