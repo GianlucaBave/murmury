@@ -403,15 +403,23 @@ expected to use API keys rather than a Claude subscription login.
 
 <img src="docs/assets/elf-drill.png" align="right" height="150" alt="">
 
-The full list, with what is done, is in [issue #10](https://github.com/GianlucaBave/murmury/issues/10).
+The full list, with what is done, is in [issue #10](https://github.com/GianlucaBave/murmury/issues/10). The goal
+for the end of 2026: an open-source, local-first harness for calls that a company can download, run with its own
+model, and connect to its own documents and tools. 0.2 brought the first part: your own server, settings IT
+fixes for everyone, and company documents through MCP.
 
-- Answers in your voice: a few things you wrote or said teach Murmury your phrasing, tone and length.
-- Global shortcuts (today they work when the window has focus).
-- Signed and notarized builds (Apple Developer ID), so macOS stops asking to "Open Anyway".
-- Bigger local models on another machine: a Mac mini or PC runs the model, your laptop or phone uses it ([#16](https://github.com/GianlucaBave/murmury/issues/16)).
-- Murmury on your phone ([#17](https://github.com/GianlucaBave/murmury/issues/17)) and memory across calls, opt-in and on your machine ([#18](https://github.com/GianlucaBave/murmury/issues/18)).
-- Your own model: an open-weight model tuned for call answers, then fine-tuned on your Mac (MLX, LoRA) on the answers you choose to keep.
-- Windows version, and context from your tools before the call: Google Drive, Notion, CRM.
+Now, by 31 December:
+- The Windows app: download, unzip, double click ([#146](https://github.com/GianlucaBave/murmury/issues/146)),
+  tested in a real call ([#145](https://github.com/GianlucaBave/murmury/issues/145)).
+- MCP servers on the setup screen, without editing a file.
+- Big document sets: retrieval with embeddings from the company's own server
+  ([#54](https://github.com/GianlucaBave/murmury/issues/54)).
+- An install guide for IT, and signed builds on macOS and Windows.
+
+Next: shared team knowledge in a store the company owns, connectors for SharePoint, Google Drive, mail and CRMs,
+and one place to decide which services, models and connectors are allowed. Later: answers in your voice,
+Murmury on your phone ([#17](https://github.com/GianlucaBave/murmury/issues/17)), memory across calls
+([#18](https://github.com/GianlucaBave/murmury/issues/18)) and a model tuned for call answers.
 
 ## Contributing
 
