@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog
                                QHBoxLayout, QLabel, QLayout, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
                                QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import providers, theme
+from . import managed, providers, theme
 from .answer import PRESETS, Style
 from .chrome import AppearanceButton, TrafficLights
 
@@ -366,6 +366,10 @@ class Config:
 
 def default_provider(settings: QSettings | None = None) -> str:
     """The AI service chosen last time, else Anthropic."""
+    m = managed.load()
+    if m is not None:  # the company decides; a saved choice it doesn't allow is ignored
+        saved = providers.provider(settings_store().value("provider") if settings is None else settings.value("provider")).id
+        return saved if m.allows(saved) and not m.locked else (m.provider or providers.DEFAULT)
     settings = settings or settings_store()
     return providers.provider(settings.value("provider")).id
 
@@ -632,10 +636,15 @@ class SetupDialog(QDialog):
         suggest.clicked.connect(self.suggest)
         call.add("Names to hear right", self.vocabulary, suggest, stretch=True)
         self.provider = QComboBox()
-        for p in providers.PROVIDERS:
+        self.managed = managed.load()  # what the company's IT fixed for everyone, if anything
+        for p in providers.available():
             self.provider.addItem(p.name, p.id)
         self.provider.setToolTip("Answers come from your own account with this service, billed by them, "
-                                 "or from a model you run yourself (Ollama, LM Studio), on this computer or another computer")
+                                 "or from a model you run yourself (Ollama, LM Studio, your own server), "
+                                 "on this computer or another computer")
+        if self.managed and (self.managed.locked or self.managed.error):
+            self.provider.setEnabled(False)
+            self.provider.setToolTip("Set by your organization" if not self.managed.error else self.managed.error)
         self.provider.currentIndexChanged.connect(lambda _: self.provider_changed())
         self.backend_hint = ""
         call.add("AI service", self.provider)
@@ -1120,14 +1129,26 @@ class SetupDialog(QDialog):
         # measured 8 October 2026 on a 70-page plan: first text 0.64-0.80 s with Claude Sonnet by API
         self.backend_hint = "~0.8 s with Claude Sonnet" if anthropic else p.free
         self.key_field.setPlaceholderText(f"Paste your {p.name.split(' ·')[0]} key ({p.key_hint})")
-        self.address_field.setPlaceholderText(f"This computer ({p.base_url.removesuffix('/v1')})" if p.base_url else "")
-        self.address_field.setText(str(self.settings.value(f"address_{p.id}") or "") if not p.key_required else "")
+        self.address_field.setPlaceholderText(f"This computer ({p.base_url.removesuffix('/v1')})" if p.base_url
+                                              else "Your server, like https://llm.example.com/v1" if p.takes_key else "")
+        address = str(self.settings.value(f"address_{p.id}") or "") if not p.key_required else ""
+        fixed = self.managed_address(p.id)
+        self.address_field.setText(fixed if fixed is not None else address)
+        self.address_field.setCursorPosition(0)  # show the start of a long address, not its end
+        self.address_field.setReadOnly(fixed is not None and self.managed.locked)
         self.prepare_on.setEnabled(anthropic)
         self.prepare_n.setEnabled(anthropic and self.prepare_on.isChecked())
         self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate)."
                                    if anthropic else "Available with Anthropic: other services write every answer live.")
         self.model.clear()
         self.check_connection()
+
+    def managed_address(self, provider_id: str) -> str | None:
+        """The address IT fixed for this service, or None."""
+        m = self.managed
+        if m and not m.error and m.provider == provider_id and m.address:
+            return m.address
+        return None
 
     # connection: the user's key for the chosen service
     def set_connection(self, text: str, ok: bool | None, actions: list[tuple[str, object]] = (),
@@ -1155,6 +1176,11 @@ class SetupDialog(QDialog):
     def check_connection(self) -> None:
         """Check the provider and load its models in the background; local servers do not need a key."""
         import threading
+        if self.managed and self.managed.error:  # a broken company file: nothing may be used until IT fixes it
+            self.model.clear()
+            self.model.setPlaceholderText("Ask your IT department")
+            self.set_connection(f"Your organization's Murmury settings could not be read: {self.managed.error}", False)
+            return
         p = providers.provider(self.provider_id())
         key, source = providers.api_key(p.id)
         if p.key_required and not key:
@@ -1167,6 +1193,8 @@ class SetupDialog(QDialog):
         address = self.address_field.text().strip() if not p.key_required else ""
         try:
             providers.normalize_address(address, "")
+            if p.base_url == "" and not address:
+                raise ValueError(providers.ADDRESS_MISSING)
         except ValueError as error:  # not an http(s) address: say so before asking the network
             self.model.clear()
             self.model.setPlaceholderText("Fix the address to see the models")
@@ -1194,6 +1222,11 @@ class SetupDialog(QDialog):
         if not result.get("ok"):
             self.model.setPlaceholderText("Start the local server to see its models" if not service.key_required
                                           else "Fix the key to see the models")
+            if service.takes_key:  # your own server: wrong address, or it wants a key or token
+                message = f"Your server did not answer or refused: check the address and key ({result.get('error', '')[:60]})"
+                self.set_connection(message, False, [("Remove key", self.remove_key)] if result.get("credential_store")
+                                    else [("Save key", self.save_key)], key_field=not result.get("credential_store"))
+                return
             message = (f"{name} did not answer: is it running? ({result.get('error', '')[:60]})" if not service.key_required
                        else f"{name} key rejected: {result.get('error', '')[:60]}")
             self.set_connection(message, False,
@@ -1214,12 +1247,22 @@ class SetupDialog(QDialog):
                                 [("Change", self.remove_key)] if result.get("credential_store") else [])
             return
         status = f"{name} available" if not service.key_required else f"{name} key works"
-        self.set_connection(f"{status} · {len(models)} model{'s' if len(models) != 1 else ''}", True,
-                            [("Remove", self.remove_key)] if result.get("credential_store") else [])
+        actions = [("Remove", self.remove_key)] if result.get("credential_store") else []
+        if service.takes_key:
+            actions = [("Remove key", self.remove_key)] if result.get("credential_store") else [("Add key", self.show_key_field)]
+        fixed_model = self.managed.model if self.managed and self.managed.provider == provider_id else ""
+        if fixed_model and fixed_model in models:  # the model IT chose comes first
+            self.model.setCurrentIndex(max(self.model.findData(fixed_model), 0))
+        self.set_connection(f"{status} · {len(models)} model{'s' if len(models) != 1 else ''}", True, actions)
+
+    def show_key_field(self) -> None:
+        """Your own server: a key or token is optional, so its field shows only when asked for."""
+        self.set_connection("Paste the key or token your server expects, then press Return", None,
+                            [("Save key", self.save_key)], key_field=True)
 
     def save_key(self) -> None:
         p = providers.provider(self.provider_id())
-        if not p.key_required:
+        if not p.key_required and not p.takes_key:
             return
         key = self.key_field.text().strip()
         if not key:

@@ -29,7 +29,9 @@ def _reasoning(provider_id: str, model: str) -> dict:
         return {"reasoning_effort": "low"}
     if provider_id == "gemini" and re.match(r"gemini-(2\.5|[3-9])", name):
         return {"reasoning_effort": "none" if "flash" in name else "low"}
-    if provider_id == "ollama":  # measured 4 Nov 2026: qwen3:8b first text 15 s thinking, 0.23 s with "none"
+    if provider_id in ("ollama", "custom"):  # measured 4 Nov 2026: qwen3:8b first text 15 s thinking, 0.23 s with "none"
+        # your own server too (12 Dec 2026, gemma4:12b: 480 tokens of thinking, no answer); a server that
+        # refuses the field gets the call again without it, like every optional field
         return {"reasoning_effort": "none"}
     return {}
 
