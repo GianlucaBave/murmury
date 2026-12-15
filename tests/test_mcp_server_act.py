@@ -216,7 +216,7 @@ def test_another_apps_question_is_answered_on_a_card_that_says_who_asked(monkeyp
     from copilot.pipeline import Show
 
     shows = [Show("live-chunk", "SAY: 40 seats.", 1.0), Show("live-done", "SAY: 40 seats.\n- Seats: 40 [crm]", 1.2)]
-    monkeypatch.setattr(app, "respond", lambda copilot, line, before: iter(shows))
+    monkeypatch.setattr(app, "respond", lambda copilot, line, before, asked=False: iter(shows))
     metas = []
     signal = lambda: SimpleNamespace(emit=lambda *a: None)
     bridge = SimpleNamespace(card=signal(), answer=signal(), timing=signal(),
@@ -225,11 +225,34 @@ def test_another_apps_question_is_answered_on_a_card_that_says_who_asked(monkeyp
     reply = app.ask_from_app(holder, bridge, "Cursor", "How many seats?")
     assert reply["question"] == "How many seats?" and reply["sources"] == ["crm"] and reply["done"] is True
     assert "asked by Cursor" in metas[-1]
-    monkeypatch.setattr(app, "respond", lambda copilot, line, before: iter([Show("dropped", "", 1.0)]))
+    monkeypatch.setattr(app, "respond", lambda copilot, line, before, asked=False: iter([Show("dropped", "", 1.0)]))
     with pytest.raises(ValueError, match="did not take this as a question"):
         app.ask_from_app(holder, bridge, "Cursor", "thanks!")
     with pytest.raises(ValueError, match="not listening"):
         app.ask_from_app({}, bridge, "Cursor", "How many seats?")
+
+
+def test_another_apps_question_is_answered_by_a_local_model_even_after_the_call_covered_it():
+    """Gianluca's test, 15 Dec 2026: with Ollama, Claude Code's ask "What is the runway?" came back as "did not
+    take this as a question", because the call had already answered the runway and the model said SKIP."""
+    from copilot import app
+    from copilot.answer import Answer
+
+    class CoveredTopic:  # like gemma4:12b: SKIP for a covered topic heard on the call, an answer when asked
+        gatekeeps = True
+
+        def answer(self, line, before="", asked=False):
+            text = "SAY: Our runway is 15 months.\n- 15 months at current burn [Q3 review]" if asked else "SKIP"
+            yield text
+            yield Answer(line, text, 0.1, 0.2)
+
+        def remember(self, question, answer):
+            pass
+
+    signal = lambda: SimpleNamespace(emit=lambda *a: None)
+    bridge = SimpleNamespace(card=signal(), answer=signal(), timing=signal(), meta=signal())
+    reply = app.ask_from_app({"copilot": CoveredTopic()}, bridge, "Claude Code", "What is the runway?")
+    assert reply["answer"].startswith("SAY: Our runway is 15 months.") and reply["done"] is True
 
 
 def test_actions_start_only_with_their_own_switch(monkeypatch):

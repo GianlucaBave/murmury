@@ -36,6 +36,7 @@ def test_settings(monkeypatch):
 def dialog(application, test_settings, monkeypatch):
     # Prevent provider checks from starting background network requests.
     monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
 
     # Prevent test dialogs from being retained by the global theme watcher.
     monkeypatch.setattr(theme, "watch", lambda callback: None)

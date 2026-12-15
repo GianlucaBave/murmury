@@ -143,3 +143,10 @@ def test_a_gated_answer_that_starts_with_skip_is_dropped():
     shown = list(respond_gated(GatedSkip(), "Thanks everyone, let's get started."))
 
     assert [show.kind for show in shown] == ["dropped"]
+
+
+def test_a_typed_question_is_answered_even_when_the_check_says_it_is_not_one():
+    copilot = NotAQuestion()
+    copilot.release.set()
+    shown = list(respond(copilot, "And the runway again?", asked=True))
+    assert shown[-1].kind == "live-done" and shown[-1].text == "firstsecondthirdfourth"

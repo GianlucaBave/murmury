@@ -95,12 +95,15 @@ ADDRESS_MISSING = "Enter your server's address, like https://llm.example.com/v1"
 
 
 def normalize_address(text: str | None, default: str) -> str:
-    """The base address to talk to. Empty gives the default (localhost). Only http:// and https:// are accepted;
-    a trailing slash is dropped and /v1 is added when missing, so http://ollama-host.local:11434 and
-    http://ollama-host.local:11434/v1/ both work. Raises ValueError for anything else."""
+    """The base address to talk to. Empty gives the default (localhost). Only http:// and https:// are accepted,
+    and a bare host and port (127.0.0.1:11434) means http://; a trailing slash is dropped and /v1 is added when
+    missing, so http://ollama-host.local:11434 and http://ollama-host.local:11434/v1/ both work. Raises
+    ValueError for anything else."""
     text = (text or "").strip()
     if not text:
         return default
+    if "://" not in text and re.fullmatch(r"[A-Za-z0-9.\-]+(:\d+)?(/\S*)?", text):
+        text = "http://" + text  # 127.0.0.1:11434 or mac-mini.local:11434, as people type a local server
     parts = urlsplit(text)
     try:
         valid = (parts.scheme.lower() in ("http", "https") and bool(parts.hostname)

@@ -92,7 +92,6 @@ def test_addresses_with_other_hosts_ports_and_https():
 @pytest.mark.parametrize(
     "typed",
     [
-        "ollama-host.local:11434",  # no scheme
         "ftp://ollama-host.local",
         "file:///etc/passwd",
         "javascript:alert(1)",
@@ -165,3 +164,13 @@ def test_every_provider_id_resolves_to_itself_and_is_unique():
     assert len(ids) == len(set(ids))
     for service in providers.PROVIDERS:
         assert providers.provider(service.id) is service
+
+
+@pytest.mark.parametrize("typed, expected", [
+    ("127.0.0.1:11434", "http://127.0.0.1:11434/v1"),  # Gianluca's test, 15 Dec 2026: refused before
+    ("localhost:11434", "http://localhost:11434/v1"),
+    ("mac-mini.local:1234/v1", "http://mac-mini.local:1234/v1"),
+    ("ollama-host.local", "http://ollama-host.local/v1"),
+])
+def test_a_host_and_port_without_a_scheme_means_http(typed, expected):
+    assert providers.normalize_address(typed, OLLAMA) == expected

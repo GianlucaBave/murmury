@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 
 from .answer import Answer, Style, Usage, instructions
-from .claude_code import GATE
+from .claude_code import GATE, last_line
 from .providers import Provider
 
 
@@ -90,11 +90,10 @@ class OpenAICopilot:
                 usage = self._usage(chunk.usage)
         return usage
 
-    def answer(self, question: str, before: str = "") -> Iterator[str | Answer]:
+    def answer(self, question: str, before: str = "", asked: bool = False) -> Iterator[str | Answer]:
         started, first, parts, usage = time.perf_counter(), None, [], Usage()
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
-        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + \
-                  (f"Line before: {before}\n" if before else "") + f"Last line heard: {question}"
+        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
         stream = self._call(content, 300 + 60 * self.style.lines)
         try:
             for chunk in stream:
