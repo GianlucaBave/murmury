@@ -75,6 +75,13 @@ sources**, every connected source has a row with what the call uses from it, and
   the client's name, an email address, a chat's name. Each search runs when the call starts, and what it finds is
   read.
 
+- **Mail.** For a mailbox, **Choose** asks whose mail and from when instead of a bare search: **From** takes
+  addresses or whole domains (`anna@acme.com, acme.com`), **Who wrote recently** lists the people who wrote to
+  you most in the last 3 months to tick, **Since** sets the period (counted back from the day of the call), and
+  words are optional. Murmury never reads the whole mailbox: a mail search needs people or words. It knows
+  Google's Gmail server (each thread found is then read in full), Microsoft's Work IQ server (`/me/messages`
+  with a search) and other mail servers whose read-only search describes itself as mail.
+
 The choice is saved with the call, so the next call with the same client starts with it. **✕** on a row stops
 using that source in this call. A source the call does not use is not contacted at all.
 

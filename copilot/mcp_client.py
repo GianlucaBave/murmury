@@ -253,4 +253,6 @@ class Client:
                          if isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str))
         if result.get("isError"):
             raise McpError(f"{name}: {text[:120] or 'error'}")
+        if not text.strip() and isinstance(result.get("structuredContent"), dict):
+            text = json.dumps(result["structuredContent"], ensure_ascii=False)  # some servers answer only here
         return text

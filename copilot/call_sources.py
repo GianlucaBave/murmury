@@ -15,10 +15,10 @@ import threading
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .connectors import sources
+from .connectors import mail, sources
 
 EVERYTHING = {"prefix": "", "name": "Everything it lists"}
 
@@ -60,6 +60,10 @@ def describe(choice: dict | None) -> str:
         parts.append(folders[0]["name"] if len(folders) == 1 else f"{len(folders)} folders")
     if resources:
         parts.append(resources[0]["name"] if len(resources) == 1 else f"{len(resources)} documents")
+    mails = [s for s in searches if isinstance(s.get("mail"), dict)]
+    searches = [s for s in searches if not isinstance(s.get("mail"), dict)]
+    if mails:
+        parts.append(mail.describe(mails[0]["mail"]) if len(mails) == 1 else f"{len(mails)} mail searches")
     if searches:
         topics = ", ".join(f"“{s['topic']}”" for s in searches[:2]) + (" …" if len(searches) > 2 else "")
         parts.append(f"search {topics}")
@@ -91,6 +95,7 @@ def folder_tree(resources: list[dict]) -> dict:
 
 class _Arrived(QObject):
     contents = Signal(object)
+    senders = Signal(list, str)
 
 
 class ChooseDialog(QDialog):
@@ -99,11 +104,13 @@ class ChooseDialog(QDialog):
     FOLDER, FILE = 1, 2
 
     def __init__(self, server: str, spec: dict, choice: dict | None, parent=None,
-                 browse: Callable[[str, dict], sources.Contents] | None = None):
+                 browse: Callable[[str, dict], sources.Contents] | None = None,
+                 recent: Callable[[str, dict, dict], tuple[list, str]] | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"{server} in this call")
         self.setMinimumSize(520, 520)
-        self.server, self.choice = server, dict(choice or {})
+        self.server, self.spec, self.choice = server, spec, dict(choice or {})
+        self.recent = recent or sources.recent_senders
         self.searches: list[dict] = [dict(s) for s in self.choice.get("searches") or []]
         box = QVBoxLayout(self)
         box.addWidget(QLabel(f"What this call needs from {server}", objectName="section"))
@@ -132,10 +139,50 @@ class ChooseDialog(QDialog):
         for w in (self.search_title, self.search_note):
             box.addWidget(w)
         box.addLayout(row)
-        box.addLayout(self.search_list)
         self.search_widgets = [self.search_title, self.search_note, self.search_tool, self.topic, add]
         for w in self.search_widgets:
             w.hide()
+
+        # mail: from these people, in this period, about these words
+        self.mail_box = QWidget()
+        mbox = QVBoxLayout(self.mail_box)
+        mbox.setContentsMargins(0, 0, 0, 0)
+        mbox.addWidget(QLabel("Mail", objectName="section"))
+        mbox.addWidget(QLabel("Only the mail you pick is read: from these people, in this period. Threads are read "
+                              "in full when the call starts.", objectName="muted", wordWrap=True))
+        who = QHBoxLayout()
+        who.addWidget(QLabel("From"))
+        self.mail_from = QLineEdit(placeholderText="anna@acme.com, acme.com")
+        self.mail_from.setToolTip("Addresses or whole domains, separated by commas")
+        who.addWidget(self.mail_from, 1)
+        self.suggest = QPushButton("Who wrote recently", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        self.suggest.setToolTip("List the people who wrote to you most in the last 3 months, to tick")
+        self.suggest.clicked.connect(self.suggest_senders)
+        who.addWidget(self.suggest)
+        mbox.addLayout(who)
+        self.people = QListWidget()
+        self.people.setMaximumHeight(130)
+        self.people.hide()
+        mbox.addWidget(self.people)
+        when = QHBoxLayout()
+        when.addWidget(QLabel("Since"))
+        self.mail_since = QComboBox()
+        for days, label in mail.PERIODS.items():
+            self.mail_since.addItem(label, days)
+        self.mail_since.setCurrentIndex(self.mail_since.findData(90))
+        when.addWidget(self.mail_since)
+        self.mail_words = QLineEdit(placeholderText="Words, optional: renewal, contract")
+        when.addWidget(self.mail_words, 1)
+        add_mail = QPushButton("Add", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        add_mail.clicked.connect(self.add_mail)
+        when.addWidget(add_mail)
+        mbox.addLayout(when)
+        self.mail_box.hide()
+        box.addWidget(self.mail_box)
+        box.addLayout(self.search_list)  # what was picked: searches and mail
+        self.filler = QWidget()  # takes the room the document list leaves when the source has none
+        box.addWidget(self.filler, 1)
+        self.filler.hide()
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
@@ -150,6 +197,7 @@ class ChooseDialog(QDialog):
 
         self.arrived = _Arrived(self)
         self.arrived.contents.connect(self.show_contents)
+        self.arrived.senders.connect(self.show_senders)
         browse = browse or sources.browse
 
         def run() -> None:
@@ -170,8 +218,10 @@ class ChooseDialog(QDialog):
             self.tree.hide()
             return
         self.state.setText(f"{len(found.resources)} document{'s' * (len(found.resources) != 1)}. Tick a folder to "
-                           "link it: the documents added to it later are read too."
-                           if found.resources else f"{self.server} lists no documents.")
+                           "link it: the documents added to it later are read too." if found.resources else
+                           "" if found.mail or found.search else f"{self.server} lists no documents and has no search.")
+        self.state.setVisible(bool(self.state.text()))
+        self.filler.setVisible(not found.resources)
         self.filter.setVisible(bool(found.resources))
         self.tree.setVisible(bool(found.resources))
         self.tree.clear()
@@ -197,7 +247,9 @@ class ChooseDialog(QDialog):
 
         fill(self.tree.invisibleRootItem(), root)
         self.tree.expandToDepth(0)
-        if found.search:
+        if found.mail:  # a mailbox: people, period and words instead of a bare search
+            self.mail_box.show()
+        elif found.search:
             for tool, argument in found.search:
                 self.search_tool.addItem(tool, (tool, argument))
             self.search_tool.setVisible(len(found.search) > 1)
@@ -215,6 +267,60 @@ class ChooseDialog(QDialog):
             return shown
         for i in range(self.tree.topLevelItemCount()):
             visit(self.tree.topLevelItem(i))
+
+    # --- mail -------------------------------------------------------------------------------------------------
+
+    def suggest_senders(self) -> None:
+        how = getattr(getattr(self, "contents", None), "mail", None)
+        if not how:
+            return
+        self.suggest.setEnabled(False)
+        self.suggest.setText("Looking…")
+
+        def run() -> None:
+            found, problem = self.recent(self.server, self.spec, how)
+            try:
+                self.arrived.senders.emit(found, problem)
+            except RuntimeError:
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def show_senders(self, found: list, problem: str) -> None:
+        self.suggest.setEnabled(True)
+        self.suggest.setText("Who wrote recently")
+        self.people.clear()
+        if problem or not found:
+            self.people.addItem(problem or "No one wrote in the last 3 months")
+        for address, count in found:
+            item = QListWidgetItem(f"{address}  ·  {count}")
+            item.setData(Qt.ItemDataRole.UserRole, address)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Unchecked)
+            self.people.addItem(item)
+        self.people.show()
+
+    def add_mail(self) -> None:
+        how = getattr(getattr(self, "contents", None), "mail", None)
+        if not how:
+            return
+        typed = [s.strip().lower() for s in self.mail_from.text().replace(";", ",").split(",") if s.strip()]
+        ticked = [self.people.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.people.count())
+                  if self.people.item(i).checkState() == Qt.CheckState.Checked]
+        senders = list(dict.fromkeys(typed + [t for t in ticked if t]))
+        words = " ".join(self.mail_words.text().split())[:120]
+        if not senders and not words:
+            self.mail_from.setFocus()
+            return  # the whole mailbox is never read: say whose mail, or about what
+        picked = {"from": senders, "since_days": self.mail_since.currentData(), "words": words,
+                  "how": {k: how[k] for k in ("kind", "dialect", "follow")}}
+        self.searches.append({"tool": how["tool"], "argument": how["argument"], "topic": mail.describe(picked),
+                              "mail": picked})
+        self.mail_from.clear()
+        self.mail_words.clear()
+        for i in range(self.people.count()):
+            if self.people.item(i).flags() & Qt.ItemFlag.ItemIsUserCheckable:
+                self.people.item(i).setCheckState(Qt.CheckState.Unchecked)
+        self.show_searches()
 
     # --- searches ---------------------------------------------------------------------------------------------
 
@@ -242,7 +348,8 @@ class ChooseDialog(QDialog):
             row = QWidget()
             line = QHBoxLayout(row)
             line.setContentsMargins(0, 0, 0, 0)
-            line.addWidget(QLabel(f"Search “{search['topic']}”"))
+            line.addWidget(QLabel(search["topic"][:1].upper() + search["topic"][1:] if search.get("mail")
+                                  else f"Search “{search['topic']}”"))
             line.addStretch(1)
             remove = QPushButton("✕", objectName="remove", cursor=Qt.CursorShape.PointingHandCursor)
             remove.setToolTip("Remove")

@@ -267,3 +267,108 @@ def test_a_call_with_nothing_chosen_needs_something_to_answer_from(dialog):
     dialog.call_sources.clear("SharePoint")
     assert dialog.call_sources.choices() == {} and not dialog.start.isEnabled()
     assert "pick from a source" in dialog.summary.text()
+
+
+# --- mail: from these people, in this period --------------------------------------------------------------------
+
+MAIL = {"command": sys.executable, "args": [str(Path(__file__).parent / "fake_mail_server.py")]}
+
+
+class FixedDay(__import__("datetime").date):
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 15)
+
+
+@pytest.fixture
+def fixed_day(monkeypatch):
+    from copilot.connectors import mail
+    monkeypatch.setattr(mail, "date", FixedDay)
+
+
+def test_a_gmail_like_server_is_searched_by_sender_and_period(fixed_day):
+    from copilot.connectors import mail
+
+    found = sources.browse("Gmail", MAIL)
+    assert found.mail == {"kind": "gmail", "tool": "search_threads", "argument": "query", "dialect": "gmail",
+                          "follow": "get_thread"}
+    picked = {"from": ["anna@acme.com", "acme.com"], "since_days": 90, "words": "", "how": found.mail}
+    assert mail.query_text(picked, "gmail") == "from:(anna@acme.com OR acme.com) after:2026/09/16"
+    assert mail.query_text(picked, "kql") == "(from:anna@acme.com OR from:acme.com) received>=2026-09-16"
+    assert mail.query_text({**picked, "from": ["anna@acme.com"], "words": "renewal"}, "plain") == "anna@acme.com renewal"
+    graph = mail.tool_call({"from": ["anna@acme.com"], "since_days": 30}, {"kind": "graph", "tool": "fetch",
+                                                                            "dialect": "kql"}, "Acme")
+    assert graph["arguments"]["entityUrls"] == [
+        "/me/messages?$top=25&$select=subject,from,toRecipients,receivedDateTime,body"
+        '&$search="from%3Aanna%40acme.com%20received%3E%3D2026-11-15"']
+
+
+def test_only_the_picked_mail_is_read_in_full(fixed_day, tmp_path):
+    choice = {"searches": [{"tool": "search_threads", "argument": "query", "topic": "mail from acme.com",
+                            "mail": {"from": ["acme.com"], "since_days": 90, "words": "",
+                                     "how": {"kind": "gmail", "dialect": "gmail", "follow": "get_thread"}}}]}
+    found = mcp.McpServer("Gmail", mcp.call_spec(MAIL, choice)).fetch({})
+    texts = {s.name: s.text for s in found if s.text}
+    assert sorted(texts) == ["Gmail: mail from acme.com: Acme renewal", "Gmail: mail from acme.com: Legal review"]
+    assert "40 seats" in texts["Gmail: mail from acme.com: Acme renewal"]  # the full thread, not the preview
+    assert not any("Brightdesk" in t or "pilot" in t for t in texts.values())  # other clients, older mail
+    assert not (tmp_path / "write-tool-called").exists()
+
+
+def test_the_people_who_wrote_recently_are_offered_without_automatic_senders(fixed_day):
+    found, problem = sources.recent_senders("Gmail", MAIL, sources.browse("Gmail", MAIL).mail)
+    assert problem == ""
+    assert found == [("anna@acme.com", 1), ("luca@acme.com", 1), ("sara@brightdesk.io", 1)]
+
+
+def test_mail_is_picked_by_people_and_period_in_choose(application):
+    how = {"kind": "gmail", "tool": "search_threads", "argument": "query", "dialect": "gmail", "follow": "get_thread"}
+    contents = sources.Contents(mail=how)
+    dialog = ChooseDialog("Gmail", {}, None, browse=lambda n, s: contents,
+                          recent=lambda n, s, h: ([("anna@acme.com", 12), ("luca@acme.com", 3)], ""))
+    for _ in range(200):
+        application.processEvents()
+        if not dialog.mail_box.isHidden():
+            break
+        __import__("time").sleep(0.005)
+    assert not dialog.mail_box.isHidden() and dialog.search_title.isHidden()
+    dialog.add_mail()
+    assert dialog.searches == []  # nobody and no words: the whole mailbox is never read
+    dialog.suggest_senders()
+    for _ in range(200):
+        application.processEvents()
+        if dialog.people.count():
+            break
+        __import__("time").sleep(0.005)
+    dialog.people.item(1).setCheckState(Qt.CheckState.Checked)
+    dialog.mail_from.setText("Anna@Acme.com")
+    dialog.mail_since.setCurrentIndex(dialog.mail_since.findData(180))
+    dialog.add_mail()
+    picked = dialog.result_choice()["searches"]
+    assert picked == [{"tool": "search_threads", "argument": "query",
+                       "topic": "mail from anna@acme.com, luca@acme.com, last 6 months",
+                       "mail": {"from": ["anna@acme.com", "luca@acme.com"], "since_days": 180, "words": "",
+                                "how": {"kind": "gmail", "dialect": "gmail", "follow": "get_thread"}}}]
+    assert describe({"searches": picked}) == "mail from anna@acme.com, luca@acme.com, last 6 months"
+    dialog.deleteLater()
+
+
+def test_a_tool_that_answers_only_in_structured_content_is_still_read():
+    from copilot.mcp_client import Client
+
+    class Transport:
+        def request(self, message, timeout):
+            method = message["method"]
+            result = ({"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}} if method == "initialize" else
+                      {"tools": [{"name": "retrieve", "annotations": {"readOnlyHint": True}}]}
+                      if method == "tools/list" else {"content": [], "structuredContent": {"results": ["Q3 plan"]}})
+            return {"jsonrpc": "2.0", "id": message["id"], "result": result}
+
+        def notify(self, message):
+            pass
+
+        def close(self):
+            pass
+
+    with Client(Transport()) as client:
+        assert client.call_read_only_tool("retrieve", {"query": "x"}) == '{"results": ["Q3 plan"]}'

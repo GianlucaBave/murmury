@@ -233,6 +233,7 @@ class Contents:
     """What a server offers to choose from, for one call."""
     resources: list = field(default_factory=list)   # [{"uri", "name"}], as the server lists them
     search: list = field(default_factory=list)      # (tool, argument) pairs: read-only searches
+    mail: dict | None = None                         # how to search its mail (mail.detect), if it has mail
     problem: str = ""                                # could not connect, or the person must sign in first
     sign_in: bool = False
 
@@ -259,7 +260,27 @@ def browse(name: str, spec: dict, timeout: float = 20) -> Contents:
             seen.add(uri)
             title = item.get("name") or item.get("title") or uri.rstrip("/").rsplit("/", 1)[-1] or uri
             resources.append({"uri": uri, "name": str(title)})
-    return Contents(resources=resources, search=search_tools(tools))
+    from .mail import detect
+    return Contents(resources=resources, search=search_tools(tools), mail=detect(tools))
+
+
+def recent_senders(name: str, spec: dict, how: dict, days: int = 90, timeout: float = 20) -> tuple[list, str]:
+    """The people who wrote most in the last `days`, to pick from: [(address, count)], and a problem if any."""
+    from ..mcp_client import Client, McpError, NeedsSignIn
+    from .mail import senders, tool_call
+
+    call = tool_call({"since_days": days}, {**how, "follow": ""}, "recent")
+    try:
+        transport = McpServer(name, spec).transport()
+        with Client(transport, timeout=min(float(spec.get("timeout", timeout)), timeout)) as client:
+            text = client.call_read_only_tool(call["name"], call["arguments"])
+    except KeyError as missing:
+        return [], f"Missing secret {missing.args[0]}"
+    except NeedsSignIn:
+        return [], "Sign in to this source on the Sources page first"
+    except (ValueError, McpError, OSError) as error:
+        return [], str(error)[:120] or "Could not connect"
+    return senders(text), ""
 
 
 TOPIC_ARGUMENTS = ("query", "q", "question", "search", "search_query", "keywords", "text", "prompt")

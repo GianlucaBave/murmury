@@ -158,8 +158,16 @@ class McpServer:
                     name = str(call.get("name", ""))
                     try:
                         tools = client.list_tools() if tools is None else tools
-                        add(str(call.get("title") or name), client.call_read_only_tool(
-                            name, call.get("arguments") or {}, tools))
+                        found = client.call_read_only_tool(name, call.get("arguments") or {}, tools)
+                        follow = call.get("follow") if isinstance(call.get("follow"), dict) else None
+                        if not follow:
+                            add(str(call.get("title") or name), found)
+                            continue
+                        from .mail import subject, thread_ids  # a mail search lists threads: read each in full
+                        for thread in thread_ids(found)[:int(follow.get("most", 15))]:
+                            text = client.call_read_only_tool(str(follow["name"]),
+                                                              {str(follow["argument"]): thread}, tools)
+                            add(f"{call.get('title') or name}: {subject(text) or thread}", text)
                     except McpError as error:
                         problems.append(str(error))
         except NeedsSignIn:
@@ -219,9 +227,17 @@ def call_spec(spec: dict, choice: dict) -> dict | None:
     "searches": [{"tool", "argument", "topic"}]}; a folder whose prefix is "" means everything the server lists."""
     resources = [str(r["uri"]) for r in choice.get("resources") or [] if isinstance(r, dict) and r.get("uri")]
     folders = [str(f.get("prefix") or "") for f in choice.get("folders") or [] if isinstance(f, dict)]
-    searches = [{"name": str(s["tool"]), "arguments": {str(s.get("argument") or "query"): str(s["topic"])},
-                 "title": str(s["topic"])}
-                for s in choice.get("searches") or [] if isinstance(s, dict) and s.get("tool") and s.get("topic")]
+    from . import mail
+    searches = []
+    for s in choice.get("searches") or []:
+        if not (isinstance(s, dict) and s.get("tool") and s.get("topic")):
+            continue
+        if isinstance(s.get("mail"), dict):  # written for the day the call starts: "last 3 months" moves on
+            searches.append(mail.tool_call(s["mail"], {**s["mail"].get("how", {}), "tool": str(s["tool"]),
+                                                       "argument": str(s.get("argument") or "query")}, str(s["topic"])))
+        else:
+            searches.append({"name": str(s["tool"]), "arguments": {str(s.get("argument") or "query"): str(s["topic"])},
+                             "title": str(s["topic"])})
     if not (resources or folders or searches):
         return None
     kept = {k: v for k, v in spec.items() if k not in ("resources", "tools", "list_resources", "folders")}
