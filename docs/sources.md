@@ -6,8 +6,9 @@ description: Bring documents from Notion, SharePoint, a wiki or a shared folder 
 # Sources
 
 Sources are your company's tools, connected through the [Model Context Protocol](https://modelcontextprotocol.io)
-(MCP), the open standard many apps use to give AI assistants context. Before a call starts, Murmury reads what
-each source offers and adds it to the call material, next to the documents you dropped.
+(MCP), the open standard many apps use to give AI assistants context. You connect a source once, on the
+Sources page. Then each call picks what it needs from it, such as the client's folder on SharePoint, the mail with
+the client or a contract, and Murmury reads that when the call starts, next to the documents you dropped.
 
 ## The rules every source follows
 
@@ -55,9 +56,34 @@ Murmury a client ID. See [Sign-in options](mcp-json.md#oauth).
 
 ### Choose what to look up
 
-Some servers search rather than list documents. For those, Murmury asks what to look up before each call, such
-as "Acme renewal" or "pricing 2027", and calls the server's read-only search tool with those words. Use
-**Choose lookup** or **Change lookup** on the server's row.
+Some servers search rather than list documents. For those, Murmury asks what to look up, such as "Acme
+renewal" or "pricing 2027", and calls the server's read-only search tool with those words. Use **Choose lookup**
+or **Change lookup** on the server's row. This is what a new call starts with; each call can change it.
+
+## Pick what each call needs
+
+> **Next release:** Picking sources in each call is in the source code on GitHub and comes with the next
+> version of the app. In Murmury 0.2, every call reads every source.
+
+A call with a client needs that client's material, not the whole company's. In the call form, under **From your
+sources**, every connected source has a row with what the call uses from it, and **Choose**:
+
+- **Folders and documents.** Murmury lists what the source has, as folders. Tick a folder to link it: the call
+  reads the folder as it is when the call starts, so documents added to it later are read too. Or tick single
+  documents. The filter box finds a folder or a document by name.
+- **Searches.** When the source can search, such as a mailbox, a chat app or a wiki, add the words to search for:
+  the client's name, an email address, a chat's name. Each search runs when the call starts, and what it finds is
+  read.
+
+The choice is saved with the call, so the next call with the same client starts with it. **✕** on a row stops
+using that source in this call. A source the call does not use is not contacted at all.
+
+A new call starts with what the source's settings name for every call (`resources` and `tools` in
+[mcp.json](mcp-json.md), or in your organization's settings), and nothing else. A call saved before this release
+keeps reading everything its sources list, until you change it.
+
+For a folder on your computer or a network share, you don't need a source: use **+ Folder** next to the
+documents (see [Documents](documents.md#folders)).
 
 ### Remove a server
 
@@ -67,7 +93,8 @@ cannot be removed.
 ## Servers set by your organization
 
 IT can list the servers for everyone with `mcp_servers` in the [managed settings](managed-settings.md). They show
-on the Sources page with "set by your organization". When the managed settings are locked, people cannot add
+on the Sources page with "set by your organization", and in every call form, where each person picks what that
+call needs, within their own access. When the managed settings are locked, people cannot add
 their own servers, and their own `mcp.json` is ignored.
 
 ## Which servers to use

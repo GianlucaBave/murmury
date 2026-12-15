@@ -55,16 +55,22 @@ either a `url` (it runs somewhere else) or a `command` (Murmury starts it on thi
 | `resources` | All | Resource URIs to read, in addition to the ones the server lists. |
 | `list_resources` | All | `false` reads only the `resources` you name, not everything the server lists. Default `true`. |
 | `tools` | All | Read-only tools to call before each call, with their arguments. See [tools](#tools). |
+| `folders` | All | Address prefixes: of what the server lists, read only the resources whose URI starts with one of them, such as `"file:///Users/me/Clients/Acme/"`. Next release. |
 | `timeout` | All | Seconds to wait for each answer from the server. Default `20`. |
 | `icon` | All | A website whose icon the Sources page shows, when the server gives none. Next release. |
 
 ## What Murmury reads
 
-For each server, before each call:
+For each server, when a call starts:
 
-1. every resource the server lists (unless `list_resources` is `false`);
+1. every resource the server lists (unless `list_resources` is `false`), or only those under `folders` if set;
 2. the resources named in `resources`;
 3. the output of each tool named in `tools`.
+
+> **Next release:** each saved call picks what it reads from each source, in the call form (see
+> [Sources](sources.md#pick-what-each-call-needs)). A call reads only the folders, documents and searches it
+> picked, and a source it does not use is not contacted. `resources` and `tools` in mcp.json become what a new
+> call starts with. Calls saved before keep reading everything their sources list.
 
 Only text is kept. At most 50 resources and 300,000 characters per server are read; the rest is left out with a
 warning in the app.

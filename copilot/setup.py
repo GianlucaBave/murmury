@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog
                                QHBoxLayout, QLabel, QLayout, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
                                QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import managed, providers, theme
+from . import managed, material, providers, theme
 from .answer import PRESETS, Style
 from .chrome import AppearanceButton, TrafficLights
 
@@ -118,6 +118,9 @@ stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1
 FILE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1fa463"
 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10
 a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>"""
+FOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1fa463"
+stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8
+a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>"""
 
 TONE_LABELS = [("Confident", "confident"), ("Neutral", "neutral"), ("Cautious", "cautious")]
 FORMAT_LABELS = [("Talking points", "talking"), ("Key facts", "facts"), ("Script", "script")]
@@ -311,6 +314,11 @@ PREVIEW_LINES = [("IT only needs one outbound connector, and the customer's ERP 
                  ("And each new customer pays back its acquisition cost within 14 months", "KPI sheet, B9")]
 
 
+def counted(n: int, thing: str) -> list[str]:
+    """["2 folders"], or [] for none."""
+    return [f"{n} {thing}{'s' if n != 1 else ''}"] if n else []
+
+
 class Group(QFrame):
     """A rounded group of rows, label on the left and control on the right, thin rules between."""
 
@@ -351,7 +359,7 @@ class DropZone(QFrame):
         picture = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
         picture.setPixmap(icon(UPLOAD_SVG, 24))
         box.addWidget(picture)
-        box.addWidget(QLabel("Drop PDF, Excel or text files, or click to choose", objectName="muted",
+        box.addWidget(QLabel("Drop files or a folder (PDF, Word, Excel, text), or click to choose", objectName="muted",
                              alignment=Qt.AlignmentFlag.AlignCenter))
 
     def mouseReleaseEvent(self, event):
@@ -368,6 +376,7 @@ class Config:
     style: Style = field(default_factory=Style)
     provider: str = providers.DEFAULT
     address: str = ""  # Ollama / LM Studio on another computer; empty: this computer
+    material: dict | None = None  # from each connected source, what this call reads (call_sources.py)
 
 
 def service_name(provider_id: str) -> str:
@@ -619,6 +628,10 @@ class SetupDialog(QDialog):
         self.add_more = QPushButton("+ Add", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
         self.add_more.clicked.connect(self.add_files)
         dhead.addWidget(self.add_more)
+        add_folder = QPushButton("+ Folder", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        add_folder.setToolTip("Link a folder: its documents are read when the call starts, new ones included")
+        add_folder.clicked.connect(self.add_folder)
+        dhead.addWidget(add_folder)
         left.addLayout(dhead)
         self.drop = DropZone()
         self.drop.clicked.connect(self.add_files)
@@ -631,6 +644,20 @@ class SetupDialog(QDialog):
 
         self.files = Group()
         left.addWidget(self.files)
+        left.addSpacing(6)
+
+        # left: what this call uses from each connected source (SharePoint, Outlook, Notion…)
+        shead = QHBoxLayout()
+        shead.addWidget(QLabel("From your sources", objectName="section"))
+        shead.addWidget(QLabel("Picked for this call", objectName="muted"))
+        shead.addStretch(1)
+        left.addLayout(shead)
+        from .call_sources import CallSources
+        self.call_sources = CallSources(Group, lambda: (self.back_to_calls(), self.show_home_page(1)),
+                                        lambda name: getattr(self, "sources_page", None) and
+                                        self.sources_page.icons.get(name))
+        self.call_sources.changed.connect(self.refresh)
+        left.addWidget(self.call_sources)
         left.addSpacing(6)
 
         # left: the call
@@ -835,7 +862,8 @@ class SetupDialog(QDialog):
             if not path.exists():
                 left_out.append((name, "does not exist"))
             elif path.is_dir():
-                left_out.append((name, "folder"))
+                if str(path) not in self.paths_:
+                    self.paths_.append(str(path))  # linked: read as it is when the call starts
             elif not path.is_file():
                 left_out.append((name, "not a regular file"))
             elif path.suffix.lower() not in SUFFIXES:
@@ -865,6 +893,13 @@ class SetupDialog(QDialog):
             self.settings.setValue("last_dir", str(Path(files[0]).parent))
             self.add_paths(files)
 
+    def add_folder(self) -> None:
+        start = self.settings.value("last_dir", str(Path.home()))
+        folder = QFileDialog.getExistingDirectory(self, "A folder for this call", start)
+        if folder:
+            self.settings.setValue("last_dir", folder)
+            self.add_paths([folder])
+
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
@@ -874,7 +909,7 @@ class SetupDialog(QDialog):
 
     def suggest(self) -> None:
         if self.paths_:
-            self.vocabulary.setText(suggest_vocabulary([Path(p) for p in self.paths_]))
+            self.vocabulary.setText(suggest_vocabulary([Path(p) for p in material.expand(self.paths_)]))
 
     # state
     def paths(self) -> list[str]:
@@ -890,9 +925,15 @@ class SetupDialog(QDialog):
         self.files.rows = []
         for p in self.paths_:
             path = Path(p)
-            size = path.stat().st_size
+            folder = path.is_dir()
+            if folder:
+                inside, more = material.files_in(path)
+                detail = f"{len(inside)}{'+' if more else ''} document{'s' * (len(inside) != 1)}"
+            else:
+                size = path.stat().st_size
+                detail = f"{size / 1e6:.1f} MB" if size > 1e5 else f"{size / 1e3:.0f} KB"
             glyph = QLabel()
-            glyph.setPixmap(icon(FILE_SVG, 16))
+            glyph.setPixmap(icon(FOLDER_SVG if folder else FILE_SVG, 16))
             name = QLabel(path.name, objectName="file")
             name.setToolTip(str(path))
             label = QWidget()
@@ -904,18 +945,20 @@ class SetupDialog(QDialog):
             remove = QPushButton("✕", objectName="remove", cursor=Qt.CursorShape.PointingHandCursor)
             remove.setToolTip("Remove")
             remove.clicked.connect(lambda _=False, q=p: self.remove_path(q))
-            self.files.add(label, QLabel(f"{size / 1e6:.1f} MB" if size > 1e5 else f"{size / 1e3:.0f} KB",
-                                         objectName="muted"), remove)
+            self.files.add(label, QLabel(detail, objectName="muted"), remove)
         n = len(self.paths_)
+        picked = len(self.call_sources.choices()) if hasattr(self, "call_sources") else 0
         self.drop.setVisible(n == 0)
         self.files.setVisible(n > 0)
         self.add_more.setVisible(n > 0)
         ready = self.call_ready()
-        self.start.setEnabled(n > 0 and ready)
-        self.summary.setText("Add at least one document" if n == 0 else
+        self.start.setEnabled((n > 0 or picked > 0) and ready)
+        self.summary.setText("Add a document or a folder, or pick from a source" if n == 0 and not picked else
                              "Choose this call's AI model" if not ready and self.service_models else
                              "Connect an AI service on Model to start" if not ready
-                             else f"{n} document{'s' if n > 1 else ''}")
+                             else ", ".join(counted(sum(Path(p).is_file() for p in self.paths_), "document") +
+                                            counted(sum(Path(p).is_dir() for p in self.paths_), "folder") +
+                                            counted(picked, "source")))
         self.update_save_state()
         if self._zoomed_from is None:  # zoomed, the window keeps the screen's size
             self.adjustSize()
@@ -936,13 +979,14 @@ class SetupDialog(QDialog):
 
     def config(self) -> Config:
         provider_id, model = self.call_choice or (self.provider_id(), self.model.currentData())
-        config = Config(self.paths(), self.situation.text().strip() or SITUATIONS[0],
+        config = Config(material.expand(self.paths()), self.situation.text().strip() or SITUATIONS[0],
                         self.vocabulary.text().strip(),
                         self.prepare_n.value() if self.prepare_on.isChecked() else 0,
                         model, self.current_style(), provider_id)
         if not providers.provider(config.provider).key_required:  # where the server is, as set on the Model page
             fixed = self.managed_address(config.provider)
             config.address = fixed if fixed is not None else str(self.settings.value(f"address_{config.provider}") or "")
+        config.material = self.call_sources.choices()
         if config.provider != "anthropic":
             config.prepare = 0  # preparing answers uses Anthropic's separate question check
         save_style(self.settings, config.style)
@@ -1136,6 +1180,7 @@ class SetupDialog(QDialog):
         self.delete_call_btn.setVisible(False)
         self._saved_state = None
         self.set_call_choice(self.default_choice())
+        self.call_sources.set_choices(None)
         self.scan_services()
         self.pages.setCurrentIndex(1)
         self.refresh()
@@ -1159,6 +1204,7 @@ class SetupDialog(QDialog):
         provider_id = providers.provider(call.get("provider")).id
         # the call's own model; the Model page is not touched (it holds the default for new calls)
         self.set_call_choice((provider_id, call["model"]) if call.get("model") else self.default_choice())
+        self.call_sources.set_choices(call.get("material"), earlier="material" not in call)
         self.scan_services()
         self.delete_call_btn.setVisible(True)
         self.pages.setCurrentIndex(1)
@@ -1170,7 +1216,8 @@ class SetupDialog(QDialog):
         return {"name": self.call_name.text().strip(), "docs": list(self.paths_),
                 "situation": self.situation.text().strip(), "vocabulary": self.vocabulary.text().strip(),
                 "provider": self.call_choice[0] if self.call_choice else None,
-                "model": self.call_choice[1] if self.call_choice else None, "style": asdict(self.current_style())}
+                "model": self.call_choice[1] if self.call_choice else None, "style": asdict(self.current_style()),
+                "material": self.call_sources.choices() if hasattr(self, "call_sources") else {}}
 
     def update_save_state(self) -> None:
         if not hasattr(self, "save_btn"):
@@ -1178,7 +1225,7 @@ class SetupDialog(QDialog):
         now, saved = self.call_state(), self._saved_state
         if saved is not None and now["model"] is None:  # the model list is still loading: not a change
             now["model"] = saved.get("model")
-        empty = not (now["name"] or now["docs"] or now["situation"])
+        empty = not (now["name"] or now["docs"] or now["situation"] or self.call_sources.touched())
         if saved is None and empty:
             changed, text = False, ""
         elif saved is None:
@@ -1198,7 +1245,8 @@ class SetupDialog(QDialog):
     def persist_call(self) -> None:
         """Keep the open call. A new call nobody touched is not kept."""
         name = self.call_name.text().strip()
-        if self.current_call is None and not (name or self.paths_ or self.situation.text().strip()):
+        if self.current_call is None and not (name or self.paths_ or self.situation.text().strip()
+                                              or self.call_sources.touched()):
             return
         if not name:
             name = " ".join(self.situation.text().split()[:6]).rstrip(".,;") or "Untitled call"
@@ -1209,7 +1257,7 @@ class SetupDialog(QDialog):
                          "situation": self.situation.text().strip(), "vocabulary": self.vocabulary.text().strip(),
                          "provider": self.call_choice[0] if self.call_choice else self.provider_id(),
                          "model": self.call_choice[1] if self.call_choice else None,
-                         "style": asdict(self.current_style())})
+                         "style": asdict(self.current_style()), "material": self.call_sources.choices()})
         self.settings.setValue("calls", json.dumps(calls))
         self.current_call = call_id
         self._saved_state = self.call_state()

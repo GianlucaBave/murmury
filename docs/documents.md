@@ -29,6 +29,16 @@ a scanned PDF without a text layer, gets a warning.
 > **Tip:** Excel answers use the value Excel saved in the file. If a sheet's numbers come from formulas, open
 > and save it in Excel before the call, so the saved values are current.
 
+## Folders
+
+> **Next release:** Linking a folder to a call is in the source code on GitHub and comes with the next version
+> of the app.
+
+Drop a folder on the call form, or use **+ Folder**, to link it to the call. When the call starts, Murmury reads
+the documents in the folder and its subfolders, in the formats above, as the folder is then: documents added to
+it later are read too. Hidden files and Office's temporary `~$` files are skipped, and at most 200 documents per
+folder are read. A network share works the same way when it is mounted on the computer.
+
 ## How answers cite the material
 
 Every line of an answer ends with its source: the document and the page, section, slide, sheet or cell. Click a

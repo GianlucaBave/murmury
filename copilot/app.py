@@ -756,8 +756,8 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
     from .connectors import mcp
-    if mcp.register_configured():
-        bridge.status.emit("Reading your MCP servers…")
+    if mcp.register_configured(getattr(args, "material", None)):  # a saved call: only the sources it picked
+        bridge.status.emit("Reading your sources…")
     sources.extend(connectors.load_all())
     bridge.sources.emit([Path(p) for p in args.docs])
     bridge.loaded.emit(sources)
@@ -916,6 +916,7 @@ def main(argv: list[str] | None = None) -> None:
         args.prepare, args.model, args.style = config.prepare, config.model, config.style
         args.provider = config.provider
         args.address = config.address
+        args.material = config.material
     else:
         from .setup import default_provider, load_style, settings_store
         args.style = load_style()

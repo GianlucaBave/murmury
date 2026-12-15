@@ -63,17 +63,18 @@ def test_supported_and_unsupported_files(dialog, tmp_path):
     assert not dialog.left_out_label.isHidden()
 
 
-def test_folders_and_missing_paths_are_reported(dialog, tmp_path):
+def test_a_folder_is_linked_and_a_missing_path_is_reported(dialog, tmp_path):
     folder = tmp_path / "Documents"
     folder.mkdir()
+    (folder / "offer.pdf").write_text("sample")
     missing = tmp_path / "missing.pdf"
 
     dialog.add_paths([str(folder), str(missing)])
 
     message = dialog.left_out_label.text()
 
-    assert dialog.paths() == []
-    assert "Documents (folder)" in message
+    assert dialog.paths() == [str(folder)]  # the folder itself: read as it is when the call starts
+    assert "Documents" not in message
     assert "missing.pdf (does not exist)" in message
     assert not dialog.left_out_label.isHidden()
 
