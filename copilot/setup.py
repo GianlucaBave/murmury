@@ -1,7 +1,7 @@
 """The screen before the call: choose the documents, say what the call is, start.
 
 Documents and names to transcribe start empty every time. Only the kind of call, the AI service and model,
-and the prepare choice are remembered (in the macOS preferences), plus the last folder opened.
+and the prepare choice are remembered (in the app's preferences), plus the last folder opened.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog
                                QHBoxLayout, QLabel, QLayout, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
                                QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import providers, theme
+from . import managed, providers, theme
 from .answer import PRESETS, Style
 from .chrome import AppearanceButton, TrafficLights
 
@@ -33,8 +33,8 @@ SITUATIONS = [
     "a negotiation with a partner",
 ]
 REPO_URL = "https://github.com/GianlucaBave/murmury"
-TYPES = "Documents (*.pdf *.xlsx *.xlsm *.docx *.pptx *.txt *.md)"
-SUFFIXES = {".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".txt", ".md"}
+TYPES = "Documents (*.pdf *.xlsx *.xlsm *.ods *.docx *.pptx *.odt *.rtf *.txt *.md *.csv *.tsv)"
+SUFFIXES = {".pdf", ".xlsx", ".xlsm", ".ods", ".docx", ".pptx", ".odt", ".rtf", ".txt", ".md", ".csv", ".tsv"}
 
 # Apple's type scale (13 pt body, 11-12 pt secondary), native controls, one accent (green); colours from theme.py.
 STYLE = """
@@ -67,6 +67,12 @@ QPushButton#help:hover { color: $text; border-color: $secondary; }
 QLabel#subtitle { color: $secondary; font-size: 12px; }
 QLabel#section { color: $text; font-size: 13px; font-weight: 600; }
 QLabel#muted { color: $secondary; font-size: 12px; }
+QLabel#ok { color: $accent; font-size: 12px; }
+QLabel#bad { color: $danger; font-size: 12px; }
+QPushButton#nav { background: transparent; border: none; border-radius: 6px; color: $text; font-size: 13px;
+    padding: 6px 10px; text-align: left; }
+QPushButton#nav:hover { background: $button_hover; }
+QPushButton#nav:checked { background: $seg_on; border: 1px solid $seg_on_border; font-weight: 600; }
 QLabel#file { color: $text; font-size: 13px; }
 QComboBox, QSpinBox, QLineEdit { color: $text; }
 QLineEdit { background: $input; border: 1px solid $input_border; border-radius: 6px; padding: 3px 8px; }
@@ -361,13 +367,17 @@ class Config:
     model: str = "claude-sonnet-5-5"
     style: Style = field(default_factory=Style)
     provider: str = providers.DEFAULT
-    address: str = ""  # Ollama / LM Studio on another computer; empty: this Mac
+    address: str = ""  # Ollama / LM Studio on another computer; empty: this computer
     decision_model: str = "laya"
     decision_threshold: float = 0.80
 
 
 def default_provider(settings: QSettings | None = None) -> str:
     """The AI service chosen last time, else Anthropic."""
+    m = managed.load()
+    if m is not None:  # the company decides; a saved choice it doesn't allow is ignored
+        saved = providers.provider(settings_store().value("provider") if settings is None else settings.value("provider")).id
+        return saved if m.allows(saved) and not m.locked else (m.provider or providers.DEFAULT)
     settings = settings or settings_store()
     return providers.provider(settings.value("provider")).id
 
@@ -429,7 +439,7 @@ TOUR = [
     ("What is the call", "Say who you are talking to and what they will ask, in a sentence or two. "
                          "The clearer this is, the better the answers."),
     ("Your AI", "Pick a service, paste its API key and press List models. Gemini, Groq and OpenRouter have "
-                "free tiers. The key stays in your Mac's Keychain."),
+                "free tiers. The key stays in your operating system's credential store."),
     ("Answer style", "Choose how long answers are and how they sound. Add your own rules under How to answer, "
                      "and watch the preview change as you go."),
     ("Start Listening", "A small window floats over your call and whispers an answer when someone asks you "
@@ -519,6 +529,7 @@ class SetupDialog(QDialog):
         theme.watch(self.apply_theme)
         self.setAcceptDrops(True)
         self.settings = settings_store()
+        self.managed = managed.load()  # what the company's IT fixed for everyone, if anything
         self.paths_: list[str] = []
         self._drag: QPoint | None = None
 
@@ -608,6 +619,12 @@ class SetupDialog(QDialog):
         self.drop = DropZone()
         self.drop.clicked.connect(self.add_files)
         left.addWidget(self.drop)
+
+        self.left_out_label = QLabel("", objectName="muted")
+        self.left_out_label.setWordWrap(True)
+        self.left_out_label.hide()
+        left.addWidget(self.left_out_label)
+
         self.files = Group()
         left.addWidget(self.files)
         left.addSpacing(6)
@@ -628,22 +645,26 @@ class SetupDialog(QDialog):
         suggest.clicked.connect(self.suggest)
         call.add("Names to hear right", self.vocabulary, suggest, stretch=True)
         self.provider = QComboBox()
-        for p in providers.PROVIDERS:
+        for p in providers.available():
             self.provider.addItem(p.name, p.id)
         self.provider.setToolTip("Answers come from your own account with this service, billed by them, "
-                                 "or from a model you run yourself (Ollama, LM Studio), on this Mac or another computer")
+                                 "or from a model you run yourself (Ollama, LM Studio, your own server), "
+                                 "on this computer or another computer")
+        if self.managed and (self.managed.locked or self.managed.error):
+            self.provider.setEnabled(False)
+            self.provider.setToolTip("Set by your organization" if not self.managed.error else self.managed.error)
         self.provider.currentIndexChanged.connect(lambda _: self.provider_changed())
         self.backend_hint = ""
-        call.add("AI service", self.provider)
+        self.model_rows.add("AI service", self.provider)
         self.conn_label = QLabel("", objectName="muted")
         self.conn_label.setTextFormat(Qt.TextFormat.RichText)
         self.conn_label.setWordWrap(True)
         self.key_field = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
         self.key_field.returnPressed.connect(self.save_key)
-        # Ollama / LM Studio: where the server is. Empty means this Mac.
+        # Ollama / LM Studio: where the server is. Empty means this computer.
         self.address_field = QLineEdit()
-        self.address_field.setToolTip("Leave empty for this Mac. To use another computer on your network, enter its "
-                                      "address, like http://mac-mini.local:11434, and press Return")
+        self.address_field.setToolTip("Leave empty to use this computer. To use another computer on your network, enter its "
+                                      "address, like http://ollama-host.local:11434, and press Return")
         self.address_field.returnPressed.connect(self.check_connection)
         self.conn_links: list[QPushButton] = []
         self.conn_box = QWidget()
@@ -656,7 +677,7 @@ class SetupDialog(QDialog):
         self.conn_actions = QHBoxLayout()
         self.conn_actions.setSpacing(2)
         crow.addLayout(self.conn_actions)
-        call.add("Connection", self.conn_box, stretch=True)
+        self.model_rows.add("Connection", self.conn_box, stretch=True)
         self.connected = False
         self.checked.connect(self.show_check)
         self.model = QComboBox()
@@ -667,24 +688,52 @@ class SetupDialog(QDialog):
         list_models = QPushButton("List models", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
         list_models.setToolTip("Ask the service which models your key can use (a free call)")
         list_models.clicked.connect(self.list_models)
-        call.add("Answer model", self.model, list_models)
+        self.model_rows.add("Answer model", self.model, list_models)
+        if self.managed and not self.managed.error and self.managed.locked:
+            self.model_note.setText("Your organization fixed the AI service: see Organization.")
+
+        # in the call form, one line: what this call will use, and where to change it
+        self.ai_summary = QLabel("", objectName="muted")
+        self.ai_summary.setTextFormat(Qt.TextFormat.RichText)
+        change = QPushButton("Change", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        change.setToolTip("The AI service and model are on the Model page, for every call")
+        change.clicked.connect(self.open_model_page)
+        call.add("AI service", self.ai_summary, change)
+        self.model.currentIndexChanged.connect(lambda _: self.show_ai_summary())
+        self.show_ai_summary()
+
         self.decision_model = QComboBox()
         self.decision_model.addItem("Laya-MLX (Apple Silicon)", "laya")
         self.decision_model.addItem("Off (use current behavior)", "off")
         saved_decision = str(self.settings.value("decision_model", "laya"))
-        self.decision_model.setCurrentIndex(max(0, self.decision_model.findData(saved_decision)))
-        self.decision_model.setToolTip("Runs a small local yes/no model before Ollama or LM Studio. Ignored for cloud providers.")
+        self.decision_model.setCurrentIndex(
+            max(0, self.decision_model.findData(saved_decision))
+        )
+        self.decision_model.setToolTip(
+            "Runs a small local yes/no model before Ollama or LM Studio. "
+            "Ignored for cloud providers."
+        )
         call.add("Local decision model", self.decision_model)
+
         threshold_row = QWidget()
         threshold_layout = QHBoxLayout(threshold_row)
         threshold_layout.setContentsMargins(0, 0, 0, 0)
-        self.decision_threshold = QSlider(Qt.Orientation.Horizontal, minimum=50, maximum=95)
+        self.decision_threshold = QSlider(
+            Qt.Orientation.Horizontal, minimum=50, maximum=95
+        )
         try:
-            self.decision_threshold.setValue(round(float(self.settings.value("decision_threshold", 0.80)) * 100))
+            self.decision_threshold.setValue(
+                round(float(self.settings.value("decision_threshold", 0.80)) * 100)
+            )
         except (TypeError, ValueError):
             self.decision_threshold.setValue(80)
-        self.decision_threshold_label = QLabel(f"{self.decision_threshold.value()}%", objectName="muted")
-        self.decision_threshold.valueChanged.connect(lambda value: self.decision_threshold_label.setText(f"{value}%"))
+
+        self.decision_threshold_label = QLabel(
+            f"{self.decision_threshold.value()}%", objectName="muted"
+        )
+        self.decision_threshold.valueChanged.connect(
+            lambda value: self.decision_threshold_label.setText(f"{value}%")
+        )
         threshold_layout.addWidget(self.decision_threshold, 1)
         threshold_layout.addWidget(self.decision_threshold_label)
         call.add("Question confidence", threshold_row)
@@ -805,10 +854,32 @@ class SetupDialog(QDialog):
 
     # documents
     def add_paths(self, paths: list[str]) -> None:
+        left_out = []
+
         for p in paths:
             path = Path(p)
-            if path.suffix.lower() in SUFFIXES and path.is_file() and str(path) not in self.paths_:
+            name = path.name or str(path)
+
+            if not path.exists():
+                left_out.append((name, "does not exist"))
+            elif path.is_dir():
+                left_out.append((name, "folder"))
+            elif not path.is_file():
+                left_out.append((name, "not a regular file"))
+            elif path.suffix.lower() not in SUFFIXES:
+                left_out.append((name, "not a supported type"))
+            elif str(path) not in self.paths_:
                 self.paths_.append(str(path))
+
+        message = "; ".join(
+            f"{name} ({reason})" for name, reason in left_out
+        )
+
+        self.left_out_label.setText(
+            f"Left out: {message}" if message else ""
+        )
+        self.left_out_label.setVisible(bool(left_out))
+
         self.refresh()
 
     def remove_path(self, path: str) -> None:
@@ -871,7 +942,7 @@ class SetupDialog(QDialog):
         has_model = self.model.currentData() is not None if hasattr(self, "model") else False
         self.start.setEnabled(n > 0 and connected and has_model)
         self.summary.setText("Add at least one document" if n == 0 else
-                             "Connect an AI service to start" if not (connected and has_model)
+                             "Connect an AI service on Model to start" if not (connected and has_model)
                              else f"{n} document{'s' if n > 1 else ''}")
         self.update_save_state()
         if self._zoomed_from is None:  # zoomed, the window keeps the screen's size
@@ -927,6 +998,75 @@ class SetupDialog(QDialog):
         return calls
 
     def build_home(self) -> QWidget:
+        """The home screen: a sidebar (Calls, Sources, Apps, Model, Organization) and the page it picks (#201)."""
+        from .apps_page import AppsPage
+        from .organization_page import OrganizationPage
+        from .sources_page import SourcesPage
+
+        home = QWidget()
+        row = QHBoxLayout(home)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(18)
+        side = QVBoxLayout()
+        side.setSpacing(2)
+        self.home_pages = QStackedWidget()
+        self.home_pages.addWidget(self.build_calls())
+        self.sources_page = SourcesPage()
+        self.home_pages.addWidget(self.sources_page)
+        switches = Group()
+        self.build_apps(switches)
+        self.apps_page = AppsPage(switches, self.apps_may)
+        self.home_pages.addWidget(self.apps_page)
+        self.home_pages.addWidget(self.build_model_page())
+        self.organization_page = OrganizationPage()
+        self.home_pages.addWidget(self.organization_page)
+        self.nav: list[QPushButton] = []
+        for index, (name, tip) in enumerate([("Calls", "Your calls"),
+                                             ("Sources", "The company documents Murmury reads, through MCP"),
+                                             ("Apps", "Other apps on this computer that follow your calls"),
+                                             ("Model", "The AI service and model every new call uses"),
+                                             ("Organization", "What your IT department fixed for everyone")]):
+            button = QPushButton(name, objectName="nav", checkable=True, cursor=Qt.CursorShape.PointingHandCursor)
+            button.setToolTip(tip)
+            button.setFixedWidth(132)
+            button.clicked.connect(lambda _=False, i=index: self.show_home_page(i))
+            side.addWidget(button)
+            self.nav.append(button)
+        self.nav[0].setChecked(True)
+        side.addStretch(1)
+        row.addLayout(side)
+        row.addWidget(self.home_pages, 1)
+        return home
+
+    def show_home_page(self, index: int) -> None:
+        for i, button in enumerate(self.nav):
+            button.setChecked(i == index)
+        if index == 1:
+            self.sources_page.refresh()
+        if index == 2:
+            self.apps_page.refresh()
+        if index == 4:
+            self.organization_page.refresh()
+        self.home_pages.setCurrentIndex(index)
+
+    def build_model_page(self) -> QWidget:
+        """The AI service, its connection and the model: the rows are filled in with the call form's code."""
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(12)
+        v.addWidget(QLabel("Model", objectName="title"))
+        v.addWidget(QLabel("The AI service and model every new call uses. Answers come from your own account, billed "
+                           "by the service, or from a model your company or you run. Keys stay in the Keychain or "
+                           "Credential Manager.", objectName="muted", wordWrap=True))
+        self.model_rows = Group()
+        v.addWidget(self.model_rows)
+        self.model_note = QLabel("", objectName="muted", wordWrap=True)
+        v.addWidget(self.model_note)
+        v.addStretch(1)
+        return page
+
+    def build_calls(self) -> QWidget:
         page = QWidget()
         v = QVBoxLayout(page)
         v.setContentsMargins(0, 0, 0, 0)
@@ -1007,6 +1147,8 @@ class SetupDialog(QDialog):
     def new_call(self) -> None:
         self.current_call = None
         self.call_name.setText("")
+        self.left_out_label.clear()
+        self.left_out_label.hide()
         self.paths_ = []
         self.situation.setText("")
         self.vocabulary.setText("")
@@ -1024,6 +1166,8 @@ class SetupDialog(QDialog):
             return
         self.current_call = call_id
         self.call_name.setText(call.get("name", ""))
+        self.left_out_label.clear()
+        self.left_out_label.hide()
         self.paths_ = [d for d in call.get("docs", []) if Path(d).exists()]
         missing = len(call.get("docs", [])) - len(self.paths_)
         self.call_note.setText(f"{missing} file{'s' if missing > 1 else ''} moved or deleted" if missing else "")
@@ -1104,6 +1248,22 @@ class SetupDialog(QDialog):
         self.pages.setCurrentIndex(0)
         self.refresh()
 
+    def open_model_page(self) -> None:
+        self.back_to_calls()
+        self.show_home_page(3)
+
+    def show_ai_summary(self) -> None:
+        """The call form's line: the service and model this call uses, or that it is not connected yet."""
+        if not hasattr(self, "ai_summary"):
+            return
+        colours = theme.palette()
+        service = providers.provider(self.provider_id()).name.split(" ·")[0]
+        model = self.model.currentData()
+        if getattr(self, "connected", False) and model:
+            self.ai_summary.setText(f"{service} · {model}")
+        else:
+            self.ai_summary.setText(f'<span style="color:{colours["danger"]};">●</span> {service} · not connected')
+
     def provider_id(self) -> str:
         return self.provider.currentData() or providers.DEFAULT
 
@@ -1114,14 +1274,28 @@ class SetupDialog(QDialog):
         # measured 8 October 2026 on a 70-page plan: first text 0.64-0.80 s with Claude Sonnet by API
         self.backend_hint = "~0.8 s with Claude Sonnet" if anthropic else p.free
         self.key_field.setPlaceholderText(f"Paste your {p.name.split(' ·')[0]} key ({p.key_hint})")
-        self.address_field.setPlaceholderText(f"This Mac ({p.base_url.removesuffix('/v1')})" if p.base_url else "")
-        self.address_field.setText(str(self.settings.value(f"address_{p.id}") or "") if not p.key_required else "")
+        self.address_field.setPlaceholderText(f"This computer ({p.base_url.removesuffix('/v1')})" if p.base_url
+                                              else "Your server, like https://llm.example.com/v1" if p.takes_key else "")
+        address = str(self.settings.value(f"address_{p.id}") or "") if not p.key_required else ""
+        fixed = self.managed_address(p.id)
+        self.address_field.setText(fixed if fixed is not None else address)
+        self.address_field.setCursorPosition(0)  # show the start of a long address, not its end
+        self.address_field.setReadOnly(fixed is not None and self.managed.locked)
         self.prepare_on.setEnabled(anthropic)
         self.prepare_n.setEnabled(anthropic and self.prepare_on.isChecked())
         self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate)."
                                    if anthropic else "Available with Anthropic: other services write every answer live.")
         self.model.clear()
+        self.connected = False  # until this service is checked
+        self.show_ai_summary()
         self.check_connection()
+
+    def managed_address(self, provider_id: str) -> str | None:
+        """The address IT fixed for this service, or None."""
+        m = self.managed
+        if m and not m.error and m.provider == provider_id and m.address:
+            return m.address
+        return None
 
     # connection: the user's key for the chosen service
     def set_connection(self, text: str, ok: bool | None, actions: list[tuple[str, object]] = (),
@@ -1144,11 +1318,17 @@ class SetupDialog(QDialog):
             self.conn_actions.addWidget(b)
             self.conn_links.append(b)
         self.connected = bool(ok)
+        self.show_ai_summary()
         self.refresh()
 
     def check_connection(self) -> None:
         """Check the provider and load its models in the background; local servers do not need a key."""
         import threading
+        if self.managed and self.managed.error:  # a broken company file: nothing may be used until IT fixes it
+            self.model.clear()
+            self.model.setPlaceholderText("Ask your IT department")
+            self.set_connection(f"Your organization's Murmury settings could not be read: {self.managed.error}", False)
+            return
         p = providers.provider(self.provider_id())
         key, source = providers.api_key(p.id)
         if p.key_required and not key:
@@ -1161,6 +1341,8 @@ class SetupDialog(QDialog):
         address = self.address_field.text().strip() if not p.key_required else ""
         try:
             providers.normalize_address(address, "")
+            if p.base_url == "" and not address:
+                raise ValueError(providers.ADDRESS_MISSING)
         except ValueError as error:  # not an http(s) address: say so before asking the network
             self.model.clear()
             self.model.setPlaceholderText("Fix the address to see the models")
@@ -1173,11 +1355,11 @@ class SetupDialog(QDialog):
         def run() -> None:
             try:
                 models = providers.list_models(p.id, key, address)
-                self.checked.emit(p.id, {"ok": True, "models": models, "keychain": source == "Keychain",
+                self.checked.emit(p.id, {"ok": True, "models": models, "credential_store": source == providers.CREDENTIAL_STORE,
                                          "suggested": providers.suggest(p.id, models)})
             except Exception as error:
                 self.checked.emit(p.id, {"ok": False, "error": type(error).__name__,
-                                         "keychain": source == "Keychain"})
+                                         "credential_store": source == providers.CREDENTIAL_STORE})
         threading.Thread(target=run, daemon=True).start()
 
     def show_check(self, provider_id: str, result: dict) -> None:
@@ -1188,10 +1370,15 @@ class SetupDialog(QDialog):
         if not result.get("ok"):
             self.model.setPlaceholderText("Start the local server to see its models" if not service.key_required
                                           else "Fix the key to see the models")
+            if service.takes_key:  # your own server: wrong address, or it wants a key or token
+                message = f"Your server did not answer or refused: check the address and key ({result.get('error', '')[:60]})"
+                self.set_connection(message, False, [("Remove key", self.remove_key)] if result.get("credential_store")
+                                    else [("Save key", self.save_key)], key_field=not result.get("credential_store"))
+                return
             message = (f"{name} did not answer: is it running? ({result.get('error', '')[:60]})" if not service.key_required
                        else f"{name} key rejected: {result.get('error', '')[:60]}")
             self.set_connection(message, False,
-                                [("Change", self.remove_key)] if result.get("keychain") else [])
+                                [("Change", self.remove_key)] if result.get("credential_store") else [])
             return
         models, suggested = result.get("models", []), result.get("suggested")
         saved = self.settings.value(f"model_{provider_id}")
@@ -1205,15 +1392,25 @@ class SetupDialog(QDialog):
             message = (f"{name} is available, but it has no chat models" if not service.key_required
                        else f"{name} key works, but it has no chat models")
             self.set_connection(message, False,
-                                [("Change", self.remove_key)] if result.get("keychain") else [])
+                                [("Change", self.remove_key)] if result.get("credential_store") else [])
             return
         status = f"{name} available" if not service.key_required else f"{name} key works"
-        self.set_connection(f"{status} · {len(models)} model{'s' if len(models) != 1 else ''}", True,
-                            [("Remove", self.remove_key)] if result.get("keychain") else [])
+        actions = [("Remove", self.remove_key)] if result.get("credential_store") else []
+        if service.takes_key:
+            actions = [("Remove key", self.remove_key)] if result.get("credential_store") else [("Add key", self.show_key_field)]
+        fixed_model = self.managed.model if self.managed and self.managed.provider == provider_id else ""
+        if fixed_model and fixed_model in models:  # the model IT chose comes first
+            self.model.setCurrentIndex(max(self.model.findData(fixed_model), 0))
+        self.set_connection(f"{status} · {len(models)} model{'s' if len(models) != 1 else ''}", True, actions)
+
+    def show_key_field(self) -> None:
+        """Your own server: a key or token is optional, so its field shows only when asked for."""
+        self.set_connection("Paste the key or token your server expects, then press Return", None,
+                            [("Save key", self.save_key)], key_field=True)
 
     def save_key(self) -> None:
         p = providers.provider(self.provider_id())
-        if not p.key_required:
+        if not p.key_required and not p.takes_key:
             return
         key = self.key_field.text().strip()
         if not key:
@@ -1240,6 +1437,96 @@ class SetupDialog(QDialog):
         self.check_connection()
 
     # answer style
+    APPS_GUIDE = f"{REPO_URL}/blob/main/docs/mcp-server.md"
+
+    def build_apps(self, group: Group) -> None:
+        """Murmury as an MCP server (mcp_server.py), as rows of `group`: one switch, and when it is on, a row with
+        what else apps may do. Saved at once, for every call; shown on the Apps page."""
+        from . import mcp_server
+
+        self.apps_on, self.apps_transcript, self.apps_actions = Switch(), Switch(), Switch()
+        label = QLabel("Other apps can follow the call")
+        label.setToolTip("Claude Code, Cursor or your agent, on this computer, read the questions and answers. They "
+                         "connect with a token, and you allow each one the first time. Nothing is saved.")
+        self.apps_on.setToolTip(label.toolTip())
+        guide = QPushButton("Guide", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        guide.setToolTip("How to connect Claude Code, Cursor or n8n, and what IT can fix")
+        guide.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.APPS_GUIDE)))
+        self.apps_copy = QPushButton("Copy settings", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        self.apps_copy.setToolTip("The address and token to paste into the other app's MCP settings")
+        self.apps_copy.clicked.connect(self.copy_app_settings)
+        group.add(label, guide, self.apps_copy, self.apps_on)
+        self.apps_transcript.setToolTip("The last minutes of the call as text, kept in memory only")
+        self.apps_actions.setToolTip("They give Murmury facts for this call and ask it questions, which use your AI "
+                                     "service; each shows in Murmury's window")
+        self.apps_more = group.add("They can also", QLabel("read what is said"), self.apps_transcript,
+                                   QLabel("add material and ask"), self.apps_actions)
+        self.apps_more_rule = group.box.itemAt(group.box.indexOf(self.apps_more) - 1).widget()
+        self.apps_note = QLabel("", objectName="muted", wordWrap=True)
+        group.box.addWidget(self.apps_note)
+        for switch, key in ((self.apps_on, "enabled"), (self.apps_transcript, "transcript"),
+                            (self.apps_actions, "actions")):
+            switch.setChecked(str(self.settings.value(f"mcp_server/{key}", "false")).lower() == "true")
+            switch.toggled.connect(lambda on, key=key: self.set_apps(key, on))
+        # what the company decided wins: a switch it turned off cannot be turned on here
+        options, why = mcp_server.decide(True, True, self.managed, actions=True)
+        self.apps_blocked = why if options is None else ""
+        self.apps_allowed = set(options.tool_names() if options else [])
+        if self.apps_blocked:
+            self.apps_on.blockSignals(True)  # shown off, while the person's own choice stays saved
+            self.apps_on.setChecked(False)
+            self.apps_on.blockSignals(False)
+            self.apps_on.setEnabled(False)
+            self.apps_on.setToolTip(why[0].upper() + why[1:])
+        if "transcript" not in self.apps_allowed:
+            self.apps_transcript.setToolTip("Your organization doesn't allow this")
+        if not {"add_material", "ask"} & self.apps_allowed:
+            self.apps_actions.setToolTip("Your organization doesn't allow this")
+        self.show_apps_state()
+
+    def set_apps(self, key: str, on: bool) -> None:
+        self.settings.setValue(f"mcp_server/{key}", "true" if on else "false")
+        self.show_apps_state()
+
+    def show_apps_state(self) -> None:
+        on = self.apps_on.isChecked() and not self.apps_blocked
+        self.apps_transcript.setEnabled(on and "transcript" in self.apps_allowed)
+        self.apps_actions.setEnabled(on and bool({"add_material", "ask"} & self.apps_allowed))
+        self.apps_copy.setVisible(on)
+        self.apps_more.setVisible(on)
+        self.apps_more_rule.setVisible(on)
+        note = (f"Off: {self.apps_blocked}." if self.apps_blocked else
+                "Starts with the next call: paste the settings into the other app." if on else "")
+        self.apps_note.setText(note)
+        self.apps_note.setVisible(bool(note))
+        if page := getattr(self, "apps_page", None):
+            page.refresh()
+
+    def apps_may(self) -> str:
+        """What an allowed app may do with the switches as they are now."""
+        if self.apps_blocked or not self.apps_on.isChecked():
+            return "Can't connect while Other apps is off"
+        may = ["Reads questions and answers"]
+        if self.apps_transcript.isEnabled() and self.apps_transcript.isChecked():
+            may.append("what is said")
+        if self.apps_actions.isEnabled() and self.apps_actions.isChecked():
+            may.append("adds material and asks")
+        return ", ".join(may)
+
+    def copy_app_settings(self) -> None:
+        """The address and token, as the other app's MCP settings, on the clipboard. Never shown on screen."""
+        from . import mcp_server
+
+        try:
+            secret = mcp_server.token()
+        except Exception as error:  # the credential store refused
+            self.apps_note.setText(f"Could not make the token: {str(error)[:80]}")
+            return
+        config = mcp_server.client_config(f"http://127.0.0.1:{mcp_server.DEFAULT_PORT}/mcp", secret or "")
+        QGuiApplication.clipboard().setText(json.dumps(config, indent=2))
+        self.apps_note.setText("Copied. It holds the token, so paste it only into the app's MCP settings.")
+        self.apps_note.show()
+
     def build_style(self) -> QWidget:
         group = Group()
         self.format = Segmented(FORMAT_LABELS)
@@ -1354,7 +1641,10 @@ def load_style(settings: QSettings | None = None) -> Style:
         if raw is None:
             continue
         kind = type(getattr(default, key))
-        values[key] = (str(raw).lower() == "true") if kind is bool else kind(raw)
+        try:
+            values[key] = (str(raw).lower() == "true") if kind is bool else kind(raw)
+        except (TypeError, ValueError):
+            continue
     return Style(**values)
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 import sys
 import threading
@@ -16,21 +17,23 @@ import time
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, urlsplit
 
-from PySide6.QtCore import QObject, QPoint, Qt, QUrl, Signal
+from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenuBar, QPushButton,
                                QScrollArea, QSizeGrip, QVBoxLayout, QWidget)
 
-from . import material
+from . import managed, material, mcp_server
+from . import connectors
 from . import providers
 from .answer import PreparedCopilot
 from .openai_copilot import OpenAICopilot
-from .listen import StreamingTranscriber
+from .listen import AudioHelperError, StreamingTranscriber
 from . import theme
 from .chrome import AppearanceButton, TrafficLights
 from .hotkeys import HotKeyError, HotKeys
 from .pipeline import respond
 from .viewer import SourceViewer, after_name
+from .setup import settings_store
 
 JOIN_SECONDS = 6.0  # a line this soon after the last one continues the same question
 
@@ -46,6 +49,12 @@ QScrollArea, #cards { background: transparent; border: none; }
 #cardq { color: $secondary; font-size: 12px; font-weight: 400; border-left: 2px solid $quote_bar; padding-left: 8px; }
 #carda { color: $text; font-size: 14px; }
 #cardmeta { color: $tertiary; font-size: 11px; }
+#notice { background: $card; border: 1px solid $card_border; border-radius: 6px; }
+#noticetext { color: $secondary; font-size: 11px; }
+#noticelink { color: $link; font-size: 11px; padding: 0 2px; }
+#noticelink:hover { color: $link_hover; }
+#noticeclose { color: $tertiary; font-size: 12px; padding: 0 2px; }
+#noticeclose:hover { color: $text; }
 QLineEdit { background: $input; border: 1px solid $input_border; border-radius: 6px; color: $text; padding: 4px 8px; }
 QPushButton { background: transparent; border: none; color: $secondary; font-size: 13px; padding: 0 4px; }
 QPushButton:hover { color: $link; }
@@ -55,13 +64,16 @@ REF = re.compile(r"\[([^\]]{1,60})\]\s*$")
 
 
 def source_index(reference: str, paths: list[Path]) -> int | None:
-    """Resolve a citation only when its document is unambiguous."""
+    """Resolve a citation only when its document is unambiguous.
+    The prompt gives names escaped (material.as_prompt), so a tag may echo 'Offer &quot;final&quot;.pdf':
+    it matches the file as written, or once unescaped."""
     if len(paths) == 1:
         return 0
-    for index, path in enumerate(paths):
-        name = PurePosixPath(str(path).replace("\\", "/")).name
-        if after_name(reference, name) is not None:
-            return index
+    names = [PurePosixPath(str(path).replace("\\", "/")).name for path in paths]
+    for tag in dict.fromkeys((reference, html.unescape(reference))):
+        for index, name in enumerate(names):
+            if after_name(tag, name) is not None:
+                return index
     return None
 
 
@@ -215,9 +227,34 @@ class Bridge(QObject):
     hotkey = Signal(str)  # a global hotkey was pressed: "ask" or "clear"
     sources = Signal(object)  # selected document paths, used to resolve source tags
     loaded = Signal(object)  # the loaded documents (material.Source), in the same order as `sources`
+    access = Signal(str)  # another app asks to read the call (mcp_server.Access): the window asks the person
+    apps = Signal()  # the apps reading the call may have changed
+    added = Signal(int, str, str)  # another app added material: its id, the app, the title
 
 
 class Window(QWidget):
+    def restore_window_position(self) -> None:
+        """Put the window where it was left, unless that spot is no longer on a screen."""
+        from .setup import settings_store
+
+        saved = settings_store().value("window_geometry")
+        if isinstance(saved, QPoint):
+            window = QRect(saved, self.size())
+            if any(screen.availableGeometry().intersects(window) for screen in QApplication.screens()):
+                self.move(saved)
+                return
+        screen = QApplication.primaryScreen()
+        if screen:
+            self.move(screen.availableGeometry().topRight() - QPoint(470, -40))
+
+    def save_window_position(self) -> None:
+        """Remember where the window is, for the next call."""
+        from .setup import settings_store
+
+        settings = settings_store()
+        settings.setValue("window_geometry", self.pos())
+        settings.sync()
+
     def __init__(self, bridge: Bridge, ask):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool)
@@ -229,6 +266,7 @@ class Window(QWidget):
         self.source_paths: list[Path] = []
         self.loaded: list[material.Source] = []  # the documents' text, in the order of source_paths
         self.viewer: SourceViewer | None = None  # set by main(); without it, sources open in their own app
+        self.restore_window_position()
 
         panel = QFrame(self, objectName="panel")
         outer = QVBoxLayout(self)
@@ -275,6 +313,53 @@ class Window(QWidget):
         keys.addWidget(copy_all)
         keys.addWidget(QSizeGrip(panel), 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
         box.addWidget(self.heard)
+        # notice: reminder to tell others that Murmury is transcribing
+        self.notice = QFrame(objectName="notice")
+        nrow = QHBoxLayout(self.notice)
+        nrow.setContentsMargins(8, 4, 8, 4)
+        nrow.setSpacing(6)
+        self.notice_text = QLabel("Let the others on the call know Murmury is transcribing.", objectName="noticetext")
+        self.notice_dont_show = QPushButton("Don't show again", objectName="noticelink")
+        self.notice_dont_show.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notice_dont_show.clicked.connect(self.dismiss_notice_permanently)
+        self.notice_close = QPushButton("✕", objectName="noticeclose")
+        self.notice_close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.notice_close.clicked.connect(self.dismiss_notice_session)
+        nrow.addWidget(self.notice_text, 1)
+        nrow.addWidget(self.notice_dont_show)
+        nrow.addWidget(self.notice_close)
+        box.addWidget(self.notice)
+        # another app asks to read the call (mcp_server.py). The question sits in this window, which screen sharing
+        # doesn't show; a dialog of its own would be a window the others on the call could see.
+        self.mcp: mcp_server.Server | None = None
+        self.asking: list[str] = []
+        self.access_bar, self.access_text = self.notice_row(("Allow", lambda: self.answer_access(True)),
+                                                            ("Deny", lambda: self.answer_access(False)))
+        box.addWidget(self.access_bar)
+        # the apps reading the call and the material they added: one compact line, its list opens below it
+        self.apps_row, self.apps_text = self.notice_row(("Show", self.toggle_apps_list))
+        self.apps_toggle = self.apps_row.findChild(QPushButton)
+        box.addWidget(self.apps_row)
+        self.apps_list = QFrame(objectName="notice")
+        self.apps_list_box = QVBoxLayout(self.apps_list)
+        self.apps_list_box.setContentsMargins(8, 2, 8, 2)
+        self.apps_list_box.setSpacing(0)
+        self.apps_list.hide()
+        box.addWidget(self.apps_list)
+        self.apps_open = False
+        self.reading: list[str] = []
+        self.apps_timer = QTimer(self, interval=10_000)  # an app idle for 2 minutes leaves the list
+        self.apps_timer.timeout.connect(self.refresh_apps)
+        bridge.access.connect(self.on_access)
+        bridge.apps.connect(self.refresh_apps)
+        # material other apps added, listed with the apps, each with Remove
+        self.materials: AddedMaterial | None = None
+        self.added: dict[int, tuple[str, str]] = {}  # number: (app, title)
+        self.added_rows: dict[int, QWidget] = {}
+        bridge.added.connect(self.on_added)
+        self._notice_session_closed = False
+        dismissed = settings_store().value("transcription_notice_dismissed") == "true"
+        self.notice.setVisible(not dismissed)
         box.addWidget(self.scroll, 1)
         box.addWidget(self.input)
         self.keys = QWidget()
@@ -300,12 +385,142 @@ class Window(QWidget):
         bridge.sources.connect(self.set_source_paths)
         bridge.loaded.connect(self.set_loaded)
 
+    def notice_row(self, *buttons) -> tuple[QFrame, QLabel]:
+        """A hidden line in the notice's style: a text and its buttons."""
+        row = QFrame(objectName="notice")
+        line = QHBoxLayout(row)
+        line.setContentsMargins(8, 4, 8, 4)
+        line.setSpacing(6)
+        text = QLabel("", objectName="noticetext", wordWrap=True)
+        line.addWidget(text, 1)
+        for label, action in buttons:
+            button = QPushButton(label, objectName="noticelink")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(action)
+            line.addWidget(button)
+        row.hide()
+        return row, text
+
+    def set_mcp(self, server: mcp_server.Server, materials: AddedMaterial | None = None) -> None:
+        self.mcp, self.materials = server, materials
+        self.apps_timer.start()
+        self.refresh_apps()
+
+    def on_access(self, app: str) -> None:
+        if app not in self.asking:
+            self.asking.append(app)
+        if self.compact:  # the question must be seen
+            self.toggle_compact()
+        self.show_access()
+
+    def show_access(self) -> None:
+        if self.asking:
+            tools = self.mcp.tools if self.mcp else []
+            what = ("the questions, the answers and what is said" if "transcript" in tools
+                    else "the questions and answers")
+            act = ", and to add material and ask questions" if "ask" in tools or "add_material" in tools else ""
+            self.access_text.setText(f"{self.asking[0]} wants to read this call: {what}{act}.")
+        self.access_bar.setVisible(bool(self.asking))
+
+    def answer_access(self, allow: bool) -> None:
+        if not self.asking:
+            return
+        app = self.asking.pop(0)
+        if self.mcp and self.mcp.access:
+            self.mcp.access.decide(app, allow)
+        self.show_access()
+        self.refresh_apps()
+
+    def refresh_apps(self) -> None:
+        from .apps_page import remember_seen
+
+        self.reading = self.mcp.connected() if self.mcp else []
+        remember_seen(self.reading)  # for "Last connected" on the Apps page; never what the app read
+        self.show_apps()
+
+    def apps_line(self) -> str:
+        """The compact line: who reads the call and how much they added, like "2 apps · 1 added"."""
+        parts = []
+        if len(self.reading) == 1:
+            parts.append(f"{self.reading[0]} is reading")
+        elif self.reading:
+            parts.append(f"{len(self.reading)} apps reading")
+        if self.added:
+            parts.append(f"{len(self.added)} added")
+        return " · ".join(parts)
+
+    def show_apps(self) -> None:
+        """The line, and its list rebuilt: each app with Stop, each added material with Remove."""
+        while self.apps_list_box.count():
+            if widget := self.apps_list_box.takeAt(0).widget():
+                widget.deleteLater()
+        self.added_rows.clear()
+        for name in self.reading:
+            self.apps_list_box.addWidget(self.list_row(f"{name} is reading this call", "Stop",
+                                                       lambda _=False, n=name: self.stop_app(n)))
+        for number, (name, title) in self.added.items():
+            row = self.list_row(f"{name} added \u201c{title}\u201d", "Remove",
+                                lambda _=False, n=number: self.remove_added(n))
+            self.added_rows[number] = row
+            self.apps_list_box.addWidget(row)
+        line = self.apps_line()
+        self.apps_text.setText(line)
+        shown = bool(line) and not self.compact
+        self.apps_row.setVisible(shown)
+        self.apps_list.setVisible(shown and self.apps_open)
+        self.apps_toggle.setText("Hide" if self.apps_open else "Show")
+
+    def list_row(self, text: str, action: str, slot) -> QWidget:
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 2, 0, 2)
+        line.setSpacing(6)
+        line.addWidget(QLabel(text, objectName="noticetext", wordWrap=True), 1)
+        button = QPushButton(action, objectName="noticelink")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.clicked.connect(slot)
+        line.addWidget(button)
+        return row
+
+    def toggle_apps_list(self) -> None:
+        self.apps_open = not self.apps_open
+        self.show_apps()
+
+    def on_added(self, number: int, app: str, title: str) -> None:
+        self.added[number] = (app, title)
+        self.show_apps()
+
+    def remove_added(self, number: int) -> None:
+        if self.materials:
+            self.materials.remove(number)
+        self.added.pop(number, None)
+        self.show_apps()
+
+    def stop_app(self, app: str) -> None:
+        """Stop: the app is refused until Murmury restarts, and its connection ends."""
+        if self.mcp:
+            self.mcp.stop_app(app)
+        self.refresh_apps()
+
+    def stop_apps(self) -> None:
+        for app in self.mcp.connected() if self.mcp else []:
+            self.mcp.stop_app(app)
+        self.refresh_apps()
+
     def set_source_paths(self, paths: list[Path]) -> None:
         self.source_paths = [Path(path) for path in paths]
 
     def set_loaded(self, sources: list[material.Source]) -> None:
         """The documents as material.py loaded them, in the order of source_paths: the viewer shows text files from them."""
         self.loaded = list(sources)
+
+    def dismiss_notice_session(self) -> None:
+        self._notice_session_closed = True
+        self.notice.setVisible(False)
+
+    def dismiss_notice_permanently(self) -> None:
+        settings_store().setValue("transcription_notice_dismissed", "true")
+        self.notice.setVisible(False)
 
     def set_warning(self, warning: str) -> None:
         self.warning_text = warning
@@ -316,12 +531,19 @@ class Window(QWidget):
         if self.warning_text:
             status = f"{status} | {self.warning_text}"
         self.bar.setText(status)
+        if "Listening" in status and not self._notice_session_closed and not self.compact:
+            dismissed = settings_store().value("transcription_notice_dismissed") == "true"
+            if not dismissed:
+                self.notice.setVisible(True)
 
     def toggle_compact(self) -> None:
         """Yellow: fold to the status bar only (a floating panel cannot go to the Dock); again to unfold."""
         self.compact = not self.compact
+        dismissed = settings_store().value("transcription_notice_dismissed") == "true"
         for w in (self.heard, self.scroll, self.keys):
             w.setVisible(not self.compact)
+        self.refresh_apps()
+        self.notice.setVisible(not self.compact and not self._notice_session_closed and not dismissed)
         if self.compact:
             self.normal_size = self.size()
             self.setMinimumHeight(0)
@@ -485,6 +707,7 @@ class Window(QWidget):
         for frame, *_ in self.cards.values():
             frame.deleteLater()
         self.cards.clear()
+        mcp_server.CALL.clear()  # other apps lose what the person cleared
 
 
 RUNS: dict[int, int] = {}  # card -> newest run; an older run for the same card stops updating it
@@ -496,7 +719,9 @@ def new_card() -> int:
     return CARDS["next"]
 
 
-def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, before: str, heard_at: float) -> None:
+def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, before: str, heard_at: float,
+               by: str = "") -> None:
+    """Answer one line on its card; `by` names the app that asked it (mcp_server ask), shown on the card."""
     run = RUNS[card] = RUNS.get(card, 0) + 1
     live = ""
     first = None
@@ -508,22 +733,31 @@ def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, b
         if first is None:
             first = show.at - heard_at
             bridge.card.emit(card, line)
+            mcp_server.CALL.question(card, line)
             ANSWERED.set()
         if show.kind == "prepared":
             bridge.answer.emit(card, show.text)
+            mcp_server.CALL.answer(card, show.text)
         elif show.kind == "live-chunk":
             live += show.text
             bridge.answer.emit(card, live)
+            mcp_server.CALL.answer(card, live)
         elif show.kind == "live-done":
             bridge.answer.emit(card, show.text)
+            mcp_server.CALL.answer(card, show.text, done=True)
             copilot.remember(line, show.text)
-            bridge.meta.emit(card, f"{time.strftime('%H:%M')} · first text {first:.2f}s after transcript")
+            asked = f"asked by {by} · " if by else ""
+            bridge.meta.emit(card, f"{time.strftime('%H:%M')} · {asked}first text {first:.2f}s after transcript")
             bridge.timing.emit("Listening · nothing saved")
 
 
 def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) -> None:
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
+    from .connectors import mcp
+    if mcp.register_configured():
+        bridge.status.emit("Reading your MCP servers…")
+    sources.extend(connectors.load_all())
     bridge.sources.emit([Path(p) for p in args.docs])
     bridge.loaded.emit(sources)
 
@@ -540,6 +774,12 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
         bridge.warning.emit(summary)
 
     text = material.as_prompt(sources)
+    company = managed.load()
+    if company and not company.allows(args.provider):  # the setup screen enforces it too; this is the last check
+        bridge.status.emit(company.error or f"Your organization doesn't allow {providers.provider(args.provider).name}")
+        return
+    if company and company.locked and company.provider == args.provider and company.address:
+        args.address = company.address
     try:
         service = providers.with_address(providers.provider(args.provider), args.address)
     except ValueError as error:  # an address that is not http:// or https://
@@ -586,24 +826,31 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
         copilot.prepare(copilot.expected_questions(args.prepare))
     holder["copilot"] = copilot
     copilot_ready.set()
+    mcp_server.CALL.ready(service.name.split(" ·")[0], args.model, [source.name for source in sources])
     bridge.status.emit("Loading speech model…")
     before, pending, last_final, card = "", "", 0.0, 0
     listener = StreamingTranscriber("system", vocabulary=args.vocabulary)
-    for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
-                                 on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
-        # a pause inside a long question splits it: a line that STARTS within JOIN_SECONDS of the end of the
-        # previous one continues it (measuring end to end split long second halves)
-        joined = (f"{pending} {event.text}".strip() if event.started - last_final < JOIN_SECONDS
-                  else event.text)
-        bridge.heard.emit(joined)
-        if event.kind == "final":
-            if joined != event.text and card:
-                line = joined  # same question, continued: same card, answer redone on the whole
-            else:
-                line, before, card = event.text, pending or before, new_card()
-            pending, last_final = line, event.at
-            threading.Thread(target=run_answer, args=(copilot, bridge, card, line, before, event.at),
-                             daemon=True).start()
+    try:
+        for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
+                                     on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
+            # a pause inside a long question splits it: a line that STARTS within JOIN_SECONDS of the end of the
+            # previous one continues it (measuring end to end split long second halves)
+            joined = (f"{pending} {event.text}".strip() if event.started - last_final < JOIN_SECONDS
+                      else event.text)
+            bridge.heard.emit(joined)
+            if event.kind == "final":
+                continued = bool(joined != event.text and card)
+                if continued:
+                    line = joined  # same question, continued: same card, answer redone on the whole
+                else:
+                    line, before, card = event.text, pending or before, new_card()
+                mcp_server.CALL.heard(line, continued)
+                pending, last_final = line, event.at
+                threading.Thread(target=run_answer, args=(copilot, bridge, card, line, before, event.at),
+                                 daemon=True).start()
+    except AudioHelperError as error:
+        bridge.status.emit(str(error))
+        return
 
 
 def keep_awake() -> None:
@@ -630,23 +877,37 @@ def main(argv: list[str] | None = None) -> None:
                         help="the AI service whose API key answers (default: as on the setup screen)")
     parser.add_argument("--model", default=None, help="answer model (default: as on the setup screen)")
     parser.add_argument("--address", default=None,
-                        help="Ollama or LM Studio on another computer, e.g. http://mac-mini.local:11434 "
-                             "(default: as on the setup screen, else this Mac)")
+                        help="Ollama or LM Studio on another computer, e.g. http://ollama-host.local:11434, or your "
+                             "own OpenAI-compatible server (default: as on the setup screen, else this computer)")
+    parser.add_argument("--mcp-server", action="store_true",
+                        help="let other apps on this computer read the call (default: as in the preferences)")
+    parser.add_argument("--mcp-transcript", action="store_true",
+                        help="with --mcp-server: let them read the transcript too")
+    parser.add_argument("--mcp-actions", action="store_true",
+                        help="with --mcp-server: let them add material to the call and ask Murmury questions")
     parser.add_argument("--show-in-screenshots", action="store_true",
                         help="testing only: let screenshots and screen sharing see the window")
     args = parser.parse_args(argv)
 
     import os
 
+    managed.apply_environment()  # the company's certificate authority, if its IT set one
     # keep the display awake while the copilot runs: a sleeping display stops the audio capture
     keep_awake()
     app = QApplication(sys.argv)
-    app.setFont(QFont(".AppleSystemUIFont", 13))
+    font = QFont()
+    if sys.platform == "darwin":
+        font.setFamily(".AppleSystemUIFont")
+    elif sys.platform == "win32":
+        font.setFamily("Segoe UI")
+    font.setPointSize(13)
+    app.setFont(font)
     theme.apply_saved()
-    from .setup import REPO_URL
-    menu_bar = QMenuBar()  # no parent: the Mac menu bar, there whenever Murmury is in front
-    star = menu_bar.addMenu("Help").addAction("Star Murmury on GitHub")
-    star.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
+    if sys.platform == "darwin":
+        from .setup import REPO_URL
+        menu_bar = QMenuBar()  # macOS puts the menu bar at the top of the screen
+        star = menu_bar.addMenu("Help").addAction("Star Murmury on GitHub")
+        star.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
     if not args.docs:
         from .setup import SetupDialog
 
@@ -664,7 +925,10 @@ def main(argv: list[str] | None = None) -> None:
         from .setup import default_provider, load_style, settings_store
         args.style = load_style()
         args.provider = args.provider or default_provider()
-        args.model = args.model or settings_store().value(f"model_{args.provider}") or "claude-sonnet-5-5"
+        company = managed.load()
+        fixed_model = company.model if company and company.provider == args.provider else ""
+        args.model = (args.model or fixed_model or settings_store().value(f"model_{args.provider}")
+                      or "claude-sonnet-5-5")
         args.address = args.address or settings_store().value(f"address_{args.provider}") or ""
         args.decision_model = settings_store().value("decision_model", "laya")
         try:
@@ -685,7 +949,7 @@ def main(argv: list[str] | None = None) -> None:
                                                       time.perf_counter()), daemon=True).start()
 
     window = Window(bridge, ask)
-    window.move(app.primaryScreen().availableGeometry().topRight() - QPoint(470, -40))
+    app.aboutToQuit.connect(window.save_window_position)
     window.show()
     import os
 
@@ -701,9 +965,124 @@ def main(argv: list[str] | None = None) -> None:
         window.viewer = viewer
     hotkeys = register_global_hotkeys(window, bridge)
     app.aboutToQuit.connect(hotkeys.unregister_all)
+    materials = AddedMaterial(holder, bridge)
+    if server := start_mcp_server(args, bridge, holder, materials):
+        window.set_mcp(server, materials)
+        app.aboutToQuit.connect(server.stop)
     threading.Thread(target=start, args=(ready, holder, bridge, args), daemon=True).start()
     app.aboutToQuit.connect(count_answered_call)
     app.exec()
+
+
+class AddedMaterial:
+    """Material other apps added during the call (mcp_server add_material): in memory only, read by the model after
+    the documents, listed in the window, where the person can remove each one."""
+
+    MAX_ITEMS = 10
+    MAX_CHARS = 300_000  # all added material together, about 75k tokens: the same bound as one MCP server
+    MAX_FILE = 50_000_000  # bytes
+
+    def __init__(self, holder: dict, bridge: Bridge):
+        self.holder, self.bridge = holder, bridge
+        self.items: dict[int, tuple[str, str, material.Source]] = {}  # id -> (app, title, source)
+        self.next = 0
+        self.lock = threading.Lock()
+
+    def add(self, app: str, title: str, text: str | None, path: str | None) -> dict:
+        from .setup import SUFFIXES
+
+        if self.holder.get("copilot") is None:
+            raise ValueError("Murmury is not in a call yet: add material once it is listening")
+        title = " ".join(title.split())
+        if path is not None:
+            file = Path(path).expanduser()
+            if not file.is_file():
+                raise ValueError(f"no document at {path}")
+            if file.suffix.lower() not in SUFFIXES:
+                raise ValueError(f"Murmury reads {', '.join(sorted(SUFFIXES))}, not {file.suffix or 'this file'}")
+            if file.stat().st_size > self.MAX_FILE:
+                raise ValueError("the document is larger than 50 MB")
+            [source] = material.load([file])
+            if not source.text.strip():
+                raise ValueError(f"could not read {file.name}: {source.warning or 'no text found'}")
+            text, title = source.text, title or file.name
+        text = (text or "").strip()
+        title = title or "Notes"
+        with self.lock:
+            if len(self.items) >= self.MAX_ITEMS:
+                raise ValueError(f"at most {self.MAX_ITEMS} added items in a call: ask the user to remove one")
+            if sum(len(s.text) for _, _, s in self.items.values()) + len(text) > self.MAX_CHARS:
+                raise ValueError(f"all added material together must stay under {self.MAX_CHARS:,} characters")
+            self.next += 1
+            number = self.next
+            self.items[number] = (app, title, material.Source(f"{title} (from {app})", "text", text))
+            self._apply()
+        self.bridge.added.emit(number, app, title)
+        return {"id": number, "title": title, "source": f"{title} (from {app})", "characters": len(text)}
+
+    def remove(self, number: int) -> bool:
+        with self.lock:
+            if self.items.pop(number, None) is None:
+                return False
+            self._apply()
+            return True
+
+    def _apply(self) -> None:  # with the lock held
+        if copilot := self.holder.get("copilot"):
+            copilot.set_added(material.as_prompt([source for _, _, source in self.items.values()]))
+        mcp_server.CALL.set_added([{"id": number, "title": title, "by": app}
+                                   for number, (app, title, _) in self.items.items()])
+
+
+def ask_from_app(holder: dict, bridge: Bridge, app: str, question: str) -> dict:
+    """Another app's question (mcp_server ask): answered like a typed one, on a card that says who asked."""
+    copilot = holder.get("copilot")
+    if copilot is None:
+        raise ValueError("Murmury is not listening to a call yet")
+    card = new_card()
+    run_answer(copilot, bridge, card, question, "", time.perf_counter(), by=app)
+    answered = [q for q in mcp_server.CALL.questions(after=card - 1, limit=100) if q["number"] == card]
+    if not answered:
+        raise ValueError("Murmury did not take this as a question to answer from the documents")
+    return answered[0]
+
+
+def allowed_apps(prefs) -> list[str]:
+    """The apps the person allowed before, as saved; nothing when the value is missing or not a list of names."""
+    try:
+        apps = json.loads(prefs.value("mcp_server/allowed_apps", "[]") or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [app for app in apps if isinstance(app, str)] if isinstance(apps, list) else []
+
+
+def start_mcp_server(args, bridge: Bridge, holder: dict | None = None,
+                     materials: AddedMaterial | None = None) -> mcp_server.Server | None:
+    """Let other apps on this computer read the call, when the person turned it on and the company allows it."""
+    prefs = settings_store()
+    asked = args.mcp_server or str(prefs.value("mcp_server/enabled", "false")).lower() == "true"
+    transcript = args.mcp_transcript or str(prefs.value("mcp_server/transcript", "false")).lower() == "true"
+    acting = (getattr(args, "mcp_actions", False) or str(prefs.value("mcp_server/actions", "false")).lower() == "true")
+    options, why = mcp_server.decide(asked, transcript, managed.load(), actions=acting and holder is not None)
+    if options is None:
+        if asked:
+            bridge.status.emit(f"Other apps can't connect: {why}")
+        return None
+
+    def remember(apps: set[str]) -> None:  # the apps the person allowed, for the next call; never what they read
+        settings_store().setValue("mcp_server/allowed_apps", json.dumps(sorted(apps)))
+
+    access = mcp_server.Access(allowed_apps(prefs), on_ask=bridge.access.emit, on_change=remember)
+    try:
+        actions = (mcp_server.Actions(materials.add, lambda app, question: ask_from_app(holder, bridge, app, question))
+                   if options.actions and holder is not None and materials is not None else None)
+        server = mcp_server.Server(mcp_server.token() or "", options=options, access=access,
+                                   on_change=bridge.apps.emit, actions=actions).start()
+    except Exception as error:  # the port is taken, or the credential store refused the token
+        bridge.status.emit(f"Other apps can't connect: {str(error)[:100]}")
+        return None
+    print(f"Murmury: other apps on this computer can connect at {server.url}", file=sys.stderr)
+    return server
 
 
 def bring_to_front() -> None:

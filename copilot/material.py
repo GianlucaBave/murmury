@@ -1,14 +1,19 @@
 """The material the copilot answers from: the files chosen before the call, turned into text.
 
 PDF pages keep their page number, so an answer can point to it. Spreadsheets keep their cached
-values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Word blocks
-and PowerPoint slides retain their document order, and presentation notes stay with their slide.
+values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Excel (.xlsx,
+.xlsm), CSV and LibreOffice (.ods) sheets share one shape: `[sheet Name]`, one line per row, each
+cell as `B4=1,200`. Word and OpenDocument text (.odt) blocks and PowerPoint slides retain their
+document order, and presentation notes stay with their slide.
 """
 
 from __future__ import annotations
 
+import csv
+import html
 import posixpath
 from dataclasses import dataclass
+from io import StringIO
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -17,7 +22,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "docx", "pptx", "text"
+    kind: str  # "pdf", "xlsx", "ods", "csv", "docx", "pptx", "odt", "rtf", "text"
     text: str
     warning: str | None = None
 
@@ -88,6 +93,387 @@ def _paragraph_text(paragraph: ET.Element, *, word: bool = False) -> str:
         elif word and element.tag in break_tags:
             parts.append("\n")
     return "".join(parts).strip()
+
+
+_ODT_TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+_ODT_TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+_ODT_OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+
+
+def _odt_inline(element: ET.Element) -> str:
+    """The text of an ODF paragraph or heading, with compressed spaces, tabs and breaks expanded."""
+    parts = [element.text or ""]
+    for child in element:
+        if child.tag == _ODT_TEXT + "s":
+            parts.append(" " * int(child.get(_ODT_TEXT + "c", "1")))
+        elif child.tag == _ODT_TEXT + "tab":
+            parts.append("\t")
+        elif child.tag == _ODT_TEXT + "line-break":
+            parts.append("\n")
+        elif child.tag in (_ODT_TEXT + "note", _ODT_OFFICE + "annotation"):
+            pass  # footnotes and comments are not part of the sentence/text
+        else:
+            parts.append(_odt_inline(child))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def _odt_list(element: ET.Element) -> list[str]:
+    """One line per list item paragraph, nested lists in place."""
+    lines = []
+    for item in element:
+        if item.tag not in (_ODT_TEXT + "list-item", _ODT_TEXT + "list-header"):
+            continue
+        for child in item:
+            if child.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+                if text := _odt_inline(child).strip():
+                    lines.append(text)
+            elif child.tag == _ODT_TEXT + "list":
+                lines.extend(_odt_list(child))
+    return lines
+
+
+def _odt_table(element: ET.Element) -> list[str]:
+    rows = []
+    for row in element.iter(_ODT_TABLE + "table-row"):
+        cells = []
+        for cell in row:
+            if cell.tag != _ODT_TABLE + "table-cell":
+                continue
+            paragraphs = [
+                text
+                for paragraph in cell.iter()
+                if paragraph.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h")
+                if (text := _odt_inline(paragraph).strip())
+            ]
+            cells.append(" ".join(paragraphs))
+        if any(cells):
+            rows.append(" | ".join(cells))
+    return rows
+
+
+def _odt_blocks(container: ET.Element) -> list[str]:
+    blocks = []
+    for block in container:
+        if block.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+            if text := _odt_inline(block).strip():
+                blocks.append(text)
+        elif block.tag == _ODT_TEXT + "list":
+            if lines := _odt_list(block):
+                blocks.append("\n".join(lines))
+        elif block.tag == _ODT_TABLE + "table":
+            if rows := _odt_table(block):
+                blocks.append("\n".join(rows))
+        elif block.tag == _ODT_TEXT + "section":
+            blocks.extend(_odt_blocks(block))
+    return blocks
+
+
+def _odt(path: Path) -> str:
+    """OpenDocument text (LibreOffice .odt): a zip whose content.xml holds the body."""
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    body = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}text")
+    return "\n\n".join(_odt_blocks(body)) if body is not None else ""
+
+
+_ODT_STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+# Calc fills a sheet to the end with one repeated empty cell or row. Expanding that as written
+# would give a million cells or lines, so a repeat copies at most this many times.
+_ODS_MAX_REPEAT = 1_000
+
+
+def _ods_repeat(value: str | None) -> int:
+    """A table:number-rows-repeated or table:number-columns-repeated count; 1 when absent or bad.
+
+    The full count is kept so row/column coordinates stay right; callers cap only how many
+    copies they materialize.
+    """
+    try:
+        repeat = int(value or "1")
+    except ValueError:
+        return 1
+    return repeat if repeat > 0 else 1
+
+
+def _ods_cell_paragraphs(element: ET.Element):
+    """Paragraphs of a cell, skipping office:annotation comment subtrees."""
+    for child in element:
+        if child.tag == _ODT_OFFICE + "annotation":
+            continue
+        if child.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+            yield child
+        else:
+            yield from _ods_cell_paragraphs(child)
+
+
+def _ods_cell_text(cell: ET.Element) -> str:
+    """The text of one spreadsheet cell: its paragraphs, joined on one line."""
+    paragraphs = [
+        text
+        for paragraph in _ods_cell_paragraphs(cell)
+        if (text := _odt_inline(paragraph).strip())
+    ]
+    return " ".join(paragraphs)
+
+
+def _ods_hidden_styles(root: ET.Element) -> set[str]:
+    """The style names whose table properties hide the sheet that uses them."""
+    hidden = set()
+    for style in root.iter(_ODT_STYLE + "style"):
+        properties = style.find(_ODT_STYLE + "table-properties")
+        if properties is not None and properties.get(_ODT_TABLE + "display") == "false":
+            hidden.add(style.get(_ODT_STYLE + "name", ""))
+    return hidden
+
+
+def _ods_cells(row: ET.Element) -> list[tuple[int, str]]:
+    """(column number, text) for the populated cells of one row, repeated cells counted."""
+    cells = []
+    column = 1
+    for cell in row:
+        if cell.tag not in (_ODT_TABLE + "table-cell", _ODT_TABLE + "covered-table-cell"):
+            continue
+        span = _ods_repeat(cell.get(_ODT_TABLE + "number-columns-repeated"))
+        # A covered cell is hidden under a merged one: it holds no value of its own.
+        value = _ods_cell_text(cell) if cell.tag == _ODT_TABLE + "table-cell" else ""
+        if value:
+            cells.extend((column + offset, value) for offset in range(min(span, _ODS_MAX_REPEAT)))
+        column += span
+    return cells
+
+
+def _ods(path: Path) -> str:
+    """OpenDocument spreadsheet (LibreOffice .ods), shaped like the Excel output."""
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    spreadsheet = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}spreadsheet")
+    if spreadsheet is None:
+        return ""
+    hidden_styles = _ods_hidden_styles(root)
+    sheets = []
+    for table in spreadsheet.iter(_ODT_TABLE + "table"):
+        if table.get(_ODT_TABLE + "display") == "false":
+            continue
+        if table.get(_ODT_TABLE + "style-name", "") in hidden_styles:
+            continue
+        rows = []
+        row_number = 0
+        for row in table.iter(_ODT_TABLE + "table-row"):
+            span = _ods_repeat(row.get(_ODT_TABLE + "number-rows-repeated"))
+            cells = _ods_cells(row)
+            # Empty repeated rows are how LibreOffice fills the sheet to the bottom:
+            # advance the row number once instead of walking every one of them.
+            if cells:
+                for offset in range(min(span, _ODS_MAX_REPEAT)):
+                    number = row_number + offset + 1
+                    rows.append(" | ".join(f"{_column_letter(column)}{number}={value}" for column, value in cells))
+            row_number += span
+        if rows:
+            sheets.append(f"[sheet {table.get(_ODT_TABLE + 'name', '')}]\n" + "\n".join(rows))
+    return "\n\n".join(sheets)
+
+
+def _rtf(path: Path) -> str:
+    """Extract plain text from an RTF document, ignoring non-text destinations."""
+    data = path.read_bytes()
+    if not data:
+        return ""
+
+    destinations = {
+        "colortbl",
+        "fonttbl",
+        "info",
+        "pict",
+        "stylesheet",
+    }
+    # Each entry holds skip, Unicode fallback count, code page, and group-start state.
+    groups: list[tuple[bool, int, str, bool]] = [(False, 1, "cp1252", False)]
+    output = []
+    text_bytes = bytearray()
+
+    def flush_text() -> None:
+        if text_bytes:
+            output.append(text_bytes.decode(groups[-1][2], errors="replace"))
+            text_bytes.clear()
+
+    def skip_fallback(index: int, count: int) -> int:
+        while count and index < len(data):
+            char = data[index]
+            if char in (ord("{"), ord("}")):
+                break
+            if char != ord("\\"):
+                index += 1
+            elif index + 1 >= len(data):
+                break
+            elif data[index + 1] == ord("'"):
+                if index + 3 >= len(data):
+                    raise ValueError("incomplete RTF hex escape")
+                try:
+                    int(data[index + 2 : index + 4], 16)
+                except ValueError as error:
+                    raise ValueError("invalid RTF hex escape") from error
+                index += 4
+            elif (
+                ord("A") <= data[index + 1] <= ord("Z")
+                or ord("a") <= data[index + 1] <= ord("z")
+            ):
+                index += 2
+                while index < len(data) and (
+                    ord("A") <= data[index] <= ord("Z")
+                    or ord("a") <= data[index] <= ord("z")
+                ):
+                    index += 1
+                if index < len(data) and data[index] in (ord("-"), ord("+")):
+                    index += 1
+                while index < len(data) and ord("0") <= data[index] <= ord("9"):
+                    index += 1
+                if index < len(data) and data[index] == ord(" "):
+                    index += 1
+            else:
+                index += 2
+            count -= 1
+        return index
+
+    index = 0
+    while index < len(data):
+        char = data[index]
+        skip, unicode_fallback, codepage, at_group_start = groups[-1]
+
+        if char == ord("{"):
+            flush_text()
+            groups.append((skip, unicode_fallback, codepage, True))
+            index += 1
+            continue
+        if char == ord("}"):
+            flush_text()
+            if len(groups) == 1:
+                raise ValueError("unmatched RTF closing brace")
+            groups.pop()
+            index += 1
+            continue
+        if char in (ord("\r"), ord("\n"), ord("\t")):
+            index += 1
+            continue
+        if char != ord("\\"):
+            if at_group_start and char == ord(" "):
+                index += 1
+                continue
+            if not skip:
+                text_bytes.append(char)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+            index += 1
+            continue
+
+        if index + 1 >= len(data):
+            raise ValueError("incomplete RTF control")
+        symbol = data[index + 1]
+        if symbol == ord("'"):
+            if index + 3 >= len(data):
+                raise ValueError("incomplete RTF hex escape")
+            try:
+                value = int(data[index + 2 : index + 4], 16)
+            except ValueError as error:
+                raise ValueError("invalid RTF hex escape") from error
+            if not skip:
+                text_bytes.append(value)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+            index += 4
+            continue
+
+        if ord("A") <= symbol <= ord("Z") or ord("a") <= symbol <= ord("z"):
+            name_start = index + 1
+            index = name_start
+            while index < len(data) and (
+                ord("A") <= data[index] <= ord("Z")
+                or ord("a") <= data[index] <= ord("z")
+            ):
+                index += 1
+            name = data[name_start:index].decode("ascii").lower()
+            number_start = index
+            if index < len(data) and data[index] in (ord("-"), ord("+")):
+                index += 1
+            while index < len(data) and ord("0") <= data[index] <= ord("9"):
+                index += 1
+            number = int(data[number_start:index]) if index > number_start else None
+            if index < len(data) and data[index] == ord(" "):
+                index += 1
+
+            if at_group_start and name in destinations:
+                skip = True
+            elif at_group_start:
+                at_group_start = False
+
+            if name == "bin":
+                if number is None or number < 0 or index + number > len(data):
+                    raise ValueError("invalid RTF binary data length")
+                if not skip:
+                    flush_text()
+                index += number
+            elif not skip:
+                if name in ("ansi", "mac", "pc", "pca"):
+                    flush_text()
+                    codepage = {
+                        "ansi": "cp1252",
+                        "mac": "mac_roman",
+                        "pc": "cp437",
+                        "pca": "cp850",
+                    }[name]
+                elif name == "ansicpg" and number is not None:
+                    flush_text()
+                    codepage = {10000: "mac_roman", 65001: "utf-8"}.get(
+                        number, f"cp{number}"
+                    )
+                    try:
+                        b"".decode(codepage)
+                    except LookupError as error:
+                        raise ValueError(f"unsupported RTF code page: {number}") from error
+                elif name == "uc" and number is not None:
+                    if number < 0:
+                        raise ValueError("invalid RTF Unicode fallback count")
+                    unicode_fallback = number
+                elif name == "u":
+                    if number is None:
+                        raise ValueError("RTF Unicode escape has no value")
+                    flush_text()
+                    output.append(chr(number & 0xFFFF))
+                    index = skip_fallback(index, unicode_fallback)
+                elif name in ("par", "line"):
+                    flush_text()
+                    output.append("\n")
+                elif name == "tab":
+                    flush_text()
+                    output.append("\t")
+
+            groups[-1] = (skip, unicode_fallback, codepage, at_group_start)
+            continue
+
+        index += 2
+        if symbol == ord("*"):
+            if at_group_start:
+                groups[-1] = (True, unicode_fallback, codepage, True)
+        elif symbol in (ord("\\"), ord("{"), ord("}")):
+            if not skip:
+                text_bytes.append(symbol)
+            if at_group_start:
+                groups[-1] = (skip, unicode_fallback, codepage, False)
+        elif symbol == ord("~") and not skip:
+            flush_text()
+            output.append("\u00a0")
+        elif symbol == ord("_") and not skip:
+            flush_text()
+            output.append("\u2011")
+        elif symbol == ord("-"):
+            pass
+
+    flush_text()
+    if len(groups) != 1:
+        raise ValueError("unclosed RTF group")
+    return "".join(output).encode("utf-16-le", "surrogatepass").decode(
+        "utf-16-le", "replace"
+    )
 
 
 def _docx(path: Path) -> str:
@@ -209,6 +595,52 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="latin-1")
 
 
+def _delimiter(text: str) -> str:
+    """Pick comma, semicolon or tab from the first line, ignoring quoted text."""
+    
+    counts = {",": 0, ";": 0, "\t": 0}
+    in_quotes = False
+    for char in text:
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char in "\r\n" and not in_quotes:
+            break
+        elif char in counts and not in_quotes:
+            counts[char] += 1
+    best = max(counts, key=counts.get)
+    if counts[best] == 0 or list(counts.values()).count(counts[best]) > 1:
+        return ","
+    return best
+
+
+def _column_letter(number: int) -> str:
+    """1 -> A, 26 -> Z, 27 -> AA: the letter a spreadsheet shows above a column."""
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters
+
+
+def _csv(path: Path) -> str:
+    """Read CSV rows as spreadsheet-style cell references."""
+    text = _text(path)
+    delimiter = "\t" if path.suffix.lower() == ".tsv" else _delimiter(text)
+    reader = csv.reader(StringIO(text, newline=""), delimiter=delimiter)
+    
+    rows = []
+    for row_number, row in enumerate(reader, start=1):
+        cells = [
+            f"{_column_letter(column_number)}{row_number}={value}"
+            for column_number, value in enumerate(row, start=1)
+            if value != ""
+        ]
+        if cells:
+            rows.append(" | ".join(cells))
+
+    return "\n".join(rows)
+
+
 def load(paths: list[Path]) -> list[Source]:
     sources = []
     for path in paths:
@@ -217,10 +649,18 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "pdf"
         elif suffix in (".xlsx", ".xlsm"):
             kind = "xlsx"
+        elif suffix in (".csv", ".tsv"):
+            kind = "csv"
         elif suffix == ".docx":
             kind = "docx"
         elif suffix == ".pptx":
             kind = "pptx"
+        elif suffix == ".odt":
+            kind = "odt"
+        elif suffix == ".ods":
+            kind = "ods"
+        elif suffix == ".rtf":
+            kind = "rtf"
         else:
             kind = "text"
         try:
@@ -229,11 +669,23 @@ def load(paths: list[Path]) -> list[Source]:
             elif kind == "xlsx":
                 text = _xlsx(path)
                 warning = None
+            elif kind == "csv":
+                text = _csv(path)
+                warning = None
             elif kind == "docx":
                 text = _docx(path)
                 warning = None
             elif kind == "pptx":
                 text = _pptx(path)
+                warning = None
+            elif kind == "odt":
+                text = _odt(path)
+                warning = None
+            elif kind == "ods":
+                text = _ods(path)
+                warning = None
+            elif kind == "rtf":
+                text = _rtf(path)
                 warning = None
             else:
                 text = _text(path)
@@ -248,5 +700,7 @@ def load(paths: list[Path]) -> list[Source]:
 
 
 def as_prompt(sources: list[Source]) -> str:
-    """One stable block of text: same files in, same bytes out, so the prompt cache holds."""
-    return "\n\n".join(f'<source name="{s.name}" kind="{s.kind}">\n{s.text}\n</source>' for s in sources)
+    """One stable block of text: same files in, same bytes out, so the prompt cache holds.
+    The name is escaped, so a file called 'Offer "final".pdf' or 'R&D <draft>.md' still gives a valid tag."""
+    return "\n\n".join(f'<source name="{html.escape(s.name, quote=True)}" kind="{s.kind}">\n{s.text}\n</source>'
+                         for s in sources)

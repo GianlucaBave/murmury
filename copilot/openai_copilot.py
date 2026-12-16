@@ -29,7 +29,9 @@ def _reasoning(provider_id: str, model: str) -> dict:
         return {"reasoning_effort": "low"}
     if provider_id == "gemini" and re.match(r"gemini-(2\.5|[3-9])", name):
         return {"reasoning_effort": "none" if "flash" in name else "low"}
-    if provider_id == "ollama":  # measured 4 Nov 2026: qwen3:8b first text 15 s thinking, 0.23 s with "none"
+    if provider_id in ("ollama", "custom"):  # measured 4 Nov 2026: qwen3:8b first text 15 s thinking, 0.23 s with "none"
+        # your own server too (12 Dec 2026, gemma4:12b: 480 tokens of thinking, no answer); a server that
+        # refuses the field gets the call again without it, like every optional field
         return {"reasoning_effort": "none"}
     return {}
 
@@ -46,12 +48,17 @@ class OpenAICopilot:
         self.client = OpenAI(api_key=key, base_url=provider.base_url, timeout=60 if provider.key_required else 600)
         self.style = style or Style()
         self.model = model
-        self.system = instructions(situation, self.style) + "\n" + GATE + "\n\n" + material
+        self.system = self.documents = instructions(situation, self.style) + "\n" + GATE + "\n\n" + material
         self.history: list[tuple[str, str]] = []
         # optional fields, dropped one by one if the service refuses them
         self.optional = {"stream_options": {"include_usage": True}, **provider.options,
                          **_reasoning(provider.id, model)}
         self.limit_field = "max_completion_tokens" if provider.id == "openai" else "max_tokens"
+
+    def set_added(self, material: str) -> None:
+        """Material other apps added during the call (mcp_server.py add_material), after the documents: services
+        and local servers that reuse the start of a prompt keep reusing it. Empty removes it."""
+        self.system = self.documents + ("\n\n" + material if material else "")
 
     def _call(self, content: str, limit: int):
         import openai

@@ -1,0 +1,46 @@
+# The Windows build of Murmury. It runs only when the maintainer starts it by hand (Actions tab, "Run
+# workflow"), never on pushes or pull requests, so a contributor's change cannot run here before review.
+# It runs the tests on Windows, builds the app with scripts/build_windows.ps1 (audio helper, PyInstaller,
+# self-check of the built app) and keeps the zip as a download for 14 days.
+name: Windows build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Tests on Windows
+        shell: pwsh
+        env:
+          MURMURY_TEST_SETTINGS: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: uv run --locked --with pytest python -m pytest tests -q -p no:cacheprovider
+
+      - name: Build the app
+        shell: pwsh
+        run: ./scripts/build_windows.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: murmury-windows
+          path: dist/Murmury-*-windows-x64.zip
+          retention-days: 14
+          if-no-files-found: error

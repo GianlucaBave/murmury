@@ -1,6 +1,6 @@
 """Tests for StreamingTranscriber in copilot/listen.py: partial transcripts and the fast final.
 
-No microphone, no audiotap helper and no mlx: subprocess.Popen is replaced by a fake whose stdout
+No microphone, no audiotap helper and no mlx: subprocess.Popen in copilot.audio is replaced by a fake whose stdout
 is a BytesIO of float32 samples, transcribe() by a function that reports the audio length, and the
 worker pool by an executor that runs each job at once, so event order is deterministic and nothing sleeps.
 
@@ -16,7 +16,7 @@ from concurrent.futures import Future
 import numpy as np
 import pytest
 
-from copilot import listen
+from copilot import audio as audio_source, listen
 from copilot.listen import FRAME, SAMPLE_RATE, StreamingTranscriber
 
 SILENCE_FRAMES = 30  # comfortably more than the 13 quiet frames that end an utterance
@@ -69,7 +69,7 @@ class Rig:
             self.lengths.append(len(samples))
             return f"len={len(samples)}"
 
-        monkeypatch.setattr(listen.subprocess, "Popen", fake_popen)
+        monkeypatch.setattr(audio_source.subprocess, "Popen", fake_popen)
         monkeypatch.setattr(listen, "transcribe", fake_transcribe)
         self.transcriber = StreamingTranscriber(**options)
         self.transcriber.pool = InlinePool()

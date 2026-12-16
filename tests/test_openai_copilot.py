@@ -9,6 +9,7 @@ from copilot.pipeline import respond
 
 @pytest.mark.parametrize("provider_id, model, expected", [
     ("ollama", "qwen3:8b", {"reasoning_effort": "none"}),
+    ("custom", "gemma4:12b", {"reasoning_effort": "none"}),
     ("openai", "gpt-5.1-mini", {"reasoning_effort": "none"}),
     ("openai", "gpt-5", {"reasoning_effort": "minimal"}),
     ("openrouter", "openai/gpt-5.2", {"reasoning_effort": "none"}),

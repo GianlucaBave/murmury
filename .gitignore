@@ -4,11 +4,16 @@ __pycache__/
 *.pyc
 .DS_Store
 audiotap/audiotap
+audiotap/audiotap.exe
+audiotap-check.wav
 dist/
 build/
 *.dmg
 packaging/*.iconset/
 packaging/icon-preview.png
+packaging/murmury.ico
+packaging/windows-version.txt
+audiotap/*.obj
 .env
 .wrangler/
 
@@ -21,3 +26,5 @@ scripts/cf
 site/
 docs/content/
 docs/launch-plan.md
+.vscode/
+*.pdb

@@ -1,6 +1,6 @@
 [project]
 name = "murmury"
-version = "0.1.5"
+version = "0.2.0"
 description = "Listens to an online call on this Mac and answers the other side's questions from chosen material (ADR-013)"
 requires-python = ">=3.12,<3.15"
 dependencies = [

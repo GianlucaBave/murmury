@@ -5,12 +5,12 @@ your own computer and answers the other side's questions from your documents. Wo
 that are hard to practise on toy projects: testing code that talks to an AI, measuring answer quality with
 numbers, building a desktop interface, and porting audio and speech code to another operating system.
 
-The issues are sorted into four tracks, one per level label. Start with track 1, even if you are
-experienced: it is the quickest way to learn the code base, and your first pull request can be merged
-within a few days.
+The issues are sorted into four tracks, one per level label. Reading track 1 is the quickest way to learn the
+code base; your first pull request should be a level 2 or level 3 issue, a real piece of working code with
+its tests (see "What we expect" in [CONTRIBUTING.md](CONTRIBUTING.md)).
 
-New here? [CONTRIBUTING.md](CONTRIBUTING.md) has "Your first pull request in 30 minutes": setup, running
-the tests and claiming an issue.
+New here? [CONTRIBUTING.md](CONTRIBUTING.md) has "Your first pull request": setup, running the tests and
+claiming an issue.
 
 Teaching a course? [TEACHING.md](TEACHING.md) explains how to bring a class to Murmury.
 
