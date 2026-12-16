@@ -272,3 +272,54 @@ def test_ods_repeated_columns_are_capped(tmp_path):
 
     assert source.text.count("=wide") == 1000
     assert source.text.startswith("[sheet Sheet1]\nA1=wide")
+
+
+def test_ods_long_gap_of_empty_repeated_rows_keeps_the_row_reference(tmp_path):
+    path = tmp_path / "book.ods"
+    _ods(
+        path,
+        '<table:table table:name="Sheet1">'
+        f"<table:table-row>{_text_cell('first')}</table:table-row>"
+        '<table:table-row table:number-rows-repeated="2998"><table:table-cell/></table:table-row>'
+        f"<table:table-row>{_text_cell('last')}</table:table-row>"
+        "</table:table>",
+    )
+
+    [source] = load([path])
+
+    assert source.text == "[sheet Sheet1]\nA1=first\nA3000=last"
+
+
+def test_ods_long_gap_of_empty_repeated_columns_keeps_the_column_reference(tmp_path):
+    path = tmp_path / "book.ods"
+    _ods(
+        path,
+        '<table:table table:name="Sheet1">'
+        "<table:table-row>"
+        '<table:table-cell table:number-columns-repeated="1501"/>'
+        f"{_text_cell('far')}"
+        "</table:table-row>"
+        "</table:table>",
+    )
+
+    [source] = load([path])
+
+    assert source.text == "[sheet Sheet1]\nBET1=far"
+
+
+def test_ods_cell_comment_is_not_part_of_the_cell_value(tmp_path):
+    path = tmp_path / "book.ods"
+    _ods(
+        path,
+        '<table:table table:name="Sheet1">'
+        "<table:table-row><table:table-cell>"
+        "<text:p>x<office:annotation><text:p>private note</text:p>"
+        "</office:annotation></text:p>"
+        "</table:table-cell></table:table-row>"
+        "</table:table>",
+    )
+
+    [source] = load([path])
+
+    assert source.text == "[sheet Sheet1]\nA1=x"
+    assert "private note" not in source.text

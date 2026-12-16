@@ -110,8 +110,8 @@ def _odt_inline(element: ET.Element) -> str:
             parts.append("\t")
         elif child.tag == _ODT_TEXT + "line-break":
             parts.append("\n")
-        elif child.tag == _ODT_TEXT + "note":
-            pass  # footnote bodies are not part of the sentence
+        elif child.tag in (_ODT_TEXT + "note", _ODT_OFFICE + "annotation"):
+            pass  # footnotes and comments are not part of the sentence/text
         else:
             parts.append(_odt_inline(child))
         parts.append(child.tail or "")
@@ -184,20 +184,34 @@ _ODS_MAX_REPEAT = 1_000
 
 
 def _ods_repeat(value: str | None) -> int:
-    """A table:number-rows-repeated or table:number-columns-repeated count, capped; 1 when absent or bad."""
+    """A table:number-rows-repeated or table:number-columns-repeated count; 1 when absent or bad.
+
+    The full count is kept so row/column coordinates stay right; callers cap only how many
+    copies they materialize.
+    """
     try:
         repeat = int(value or "1")
     except ValueError:
         return 1
-    return min(repeat, max(1, _ODS_MAX_REPEAT)) if repeat > 0 else 1
+    return repeat if repeat > 0 else 1
+
+
+def _ods_cell_paragraphs(element: ET.Element):
+    """Paragraphs of a cell, skipping office:annotation comment subtrees."""
+    for child in element:
+        if child.tag == _ODT_OFFICE + "annotation":
+            continue
+        if child.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+            yield child
+        else:
+            yield from _ods_cell_paragraphs(child)
 
 
 def _ods_cell_text(cell: ET.Element) -> str:
     """The text of one spreadsheet cell: its paragraphs, joined on one line."""
     paragraphs = [
         text
-        for paragraph in cell.iter()
-        if paragraph.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h")
+        for paragraph in _ods_cell_paragraphs(cell)
         if (text := _odt_inline(paragraph).strip())
     ]
     return " ".join(paragraphs)
@@ -224,7 +238,7 @@ def _ods_cells(row: ET.Element) -> list[tuple[int, str]]:
         # A covered cell is hidden under a merged one: it holds no value of its own.
         value = _ods_cell_text(cell) if cell.tag == _ODT_TABLE + "table-cell" else ""
         if value:
-            cells.extend((column + offset, value) for offset in range(span))
+            cells.extend((column + offset, value) for offset in range(min(span, _ODS_MAX_REPEAT)))
         column += span
     return cells
 
@@ -251,7 +265,7 @@ def _ods(path: Path) -> str:
             # Empty repeated rows are how LibreOffice fills the sheet to the bottom:
             # advance the row number once instead of walking every one of them.
             if cells:
-                for offset in range(span):
+                for offset in range(min(span, _ODS_MAX_REPEAT)):
                     number = row_number + offset + 1
                     rows.append(" | ".join(f"{_column_letter(column)}{number}={value}" for column, value in cells))
             row_number += span
