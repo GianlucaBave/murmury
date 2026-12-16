@@ -64,6 +64,7 @@ QUESTIONS = [
 
 def main():
     model = LayaDecisionModel()
+    document_context = (Path(__file__).parents[1] / "docs" / "demo" / "q3-review.md").read_text(encoding="utf-8")
     questions = QUESTIONS
     non_questions = NON_QUESTIONS
     latencies = []
@@ -71,7 +72,7 @@ def main():
     for label, lines in (("question", questions), ("non_question", non_questions)):
         for line in lines:
             started = time.perf_counter()
-            decision = model.predict(line)
+            decision = model.predict(line, document_context)
             elapsed = (time.perf_counter() - started) * 1000
             latencies.append(elapsed)
             kept = decision.is_question and decision.probability >= model.threshold
