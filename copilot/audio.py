@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -20,6 +21,20 @@ FRAME = 480  # 30 ms
 # inside the packaged app the helper sits in the bundle's resources; from source, next to the code
 _ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 AUDIOTAP = _ROOT / "audiotap" / ("audiotap.exe" if sys.platform == "win32" else "audiotap")
+
+
+_RUNNING: set[subprocess.Popen] = set()  # the helpers running now, stopped all at once when the app quits
+QUITTING = threading.Event()  # set by stop_all(): a helper that stops is not started again
+
+
+def stop_all() -> None:
+    """The app is quitting (window closed, Ctrl+C): stop every helper and start none again."""
+    QUITTING.set()
+    for tap in list(_RUNNING):
+        try:
+            tap.terminate()
+        except OSError:
+            pass
 
 
 class AudioHelperError(RuntimeError):
@@ -52,6 +67,7 @@ def open_source(name: str = "system", chunk_frames: int = 3) -> Iterator[Iterato
     """Start the helper for `name` ("system" or "mic") and yield an iterator of float32 chunks of
     `chunk_frames` 30 ms frames. The helper is stopped on normal exit, early break or exception."""
     tap = _start_audiotap(name)
+    _RUNNING.add(tap)
     assert tap.stdout is not None
     chunk_bytes = FRAME * 4 * chunk_frames
 
@@ -62,6 +78,7 @@ def open_source(name: str = "system", chunk_frames: int = 3) -> Iterator[Iterato
     try:
         yield chunks()
     finally:
+        _RUNNING.discard(tap)
         try:
             tap.terminate()
         except OSError:

@@ -370,6 +370,11 @@ class Config:
     address: str = ""  # Ollama / LM Studio on another computer; empty: this computer
 
 
+def service_name(provider_id: str) -> str:
+    """The service's short name: "Ollama", not "Ollama · local"."""
+    return providers.provider(provider_id).name.split(" ·")[0]
+
+
 def default_provider(settings: QSettings | None = None) -> str:
     """The AI service chosen last time, else Anthropic."""
     m = managed.load()
@@ -517,6 +522,7 @@ class Tour(QDialog):
 class SetupDialog(QDialog):
     WIDTH = 1000  # the usual width; the green button fills the screen
     checked = Signal(str, dict)  # a key check finished in the background: (provider id, result)
+    scanned = Signal(str, list)  # a service answered with its models, for the call form's list (empty: not usable)
 
     def __init__(self):
         super().__init__()
@@ -679,7 +685,7 @@ class SetupDialog(QDialog):
         self.connected = False
         self.checked.connect(self.show_check)
         self.model = QComboBox()
-        self.model.currentIndexChanged.connect(lambda _: self.update_save_state())
+        self.model.currentIndexChanged.connect(lambda _: self.save_default())
         self.model.setMinimumWidth(240)
         self.model.setToolTip("The list comes from the service, so new models appear by themselves")
         self.model.setPlaceholderText("Add your key to see the models")
@@ -689,15 +695,20 @@ class SetupDialog(QDialog):
         self.model_rows.add("Answer model", self.model, list_models)
         if self.managed and not self.managed.error and self.managed.locked:
             self.model_note.setText("Your organization fixed the AI service: see Organization.")
-        # in the call form, one line: what this call will use, and where to change it
-        self.ai_summary = QLabel("", objectName="muted")
-        self.ai_summary.setTextFormat(Qt.TextFormat.RichText)
-        change = QPushButton("Change", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
-        change.setToolTip("The AI service and model are on the Model page, for every call")
-        change.clicked.connect(self.open_model_page)
-        call.add("AI service", self.ai_summary, change)
-        self.model.currentIndexChanged.connect(lambda _: self.show_ai_summary())
-        self.show_ai_summary()
+        # in the call form: this call's model, picked from every service connected on the Model page
+        self.call_choice: tuple[str, str] | None = None  # (service id, model) this call uses
+        self.service_models: dict[str, list[str]] = {}  # the services that answered, and their models
+        self.scanned_ids: set[str] = set()
+        self.scanned.connect(self.service_scanned)
+        self.call_model = QComboBox()
+        self.call_model.setMinimumWidth(240)
+        self.call_model.setToolTip("The models of the services connected on the Model page, and of Ollama or "
+                                   "LM Studio while they run on this computer")
+        self.call_model.currentIndexChanged.connect(lambda _: self.call_model_picked())
+        connect = QPushButton("Connect services", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        connect.setToolTip("Add a key, a local server or your company's server on the Model page")
+        connect.clicked.connect(self.open_model_page)
+        call.add("AI model", self.call_model, connect)
         self.prepare_on = Switch()
         self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate).")
         self.prepare_n = QSpinBox(minimum=5, maximum=40, value=20, suffix=" questions")
@@ -899,11 +910,11 @@ class SetupDialog(QDialog):
         self.drop.setVisible(n == 0)
         self.files.setVisible(n > 0)
         self.add_more.setVisible(n > 0)
-        connected = getattr(self, "connected", False)
-        has_model = self.model.currentData() is not None if hasattr(self, "model") else False
-        self.start.setEnabled(n > 0 and connected and has_model)
+        ready = self.call_ready()
+        self.start.setEnabled(n > 0 and ready)
         self.summary.setText("Add at least one document" if n == 0 else
-                             "Connect an AI service on Model to start" if not (connected and has_model)
+                             "Choose this call's AI model" if not ready and self.service_models else
+                             "Connect an AI service on Model to start" if not ready
                              else f"{n} document{'s' if n > 1 else ''}")
         self.update_save_state()
         if self._zoomed_from is None:  # zoomed, the window keeps the screen's size
@@ -924,19 +935,18 @@ class SetupDialog(QDialog):
         self.provider_changed()
 
     def config(self) -> Config:
+        provider_id, model = self.call_choice or (self.provider_id(), self.model.currentData())
         config = Config(self.paths(), self.situation.text().strip() or SITUATIONS[0],
                         self.vocabulary.text().strip(),
                         self.prepare_n.value() if self.prepare_on.isChecked() else 0,
-                        self.model.currentData(), self.current_style(), self.provider_id())
-        if not providers.provider(config.provider).key_required:
-            config.address = self.address_field.text().strip()
+                        model, self.current_style(), provider_id)
+        if not providers.provider(config.provider).key_required:  # where the server is, as set on the Model page
+            fixed = self.managed_address(config.provider)
+            config.address = fixed if fixed is not None else str(self.settings.value(f"address_{config.provider}") or "")
         if config.provider != "anthropic":
             config.prepare = 0  # preparing answers uses Anthropic's separate question check
         save_style(self.settings, config.style)
-        for key, value in (("situation", config.situation), (f"model_{config.provider}", config.model),
-                           ("provider", config.provider),
-                           *([(f"address_{config.provider}", config.address)]
-                             if not providers.provider(config.provider).key_required else []),
+        for key, value in (("situation", config.situation),
                            ("prepare_on", str(self.prepare_on.isChecked()).lower()),
                            ("prepare_n", self.prepare_n.value())):
             self.settings.setValue(key, value)
@@ -996,6 +1006,9 @@ class SetupDialog(QDialog):
         return home
 
     def show_home_page(self, index: int) -> None:
+        if index != 3 and hasattr(self, "use_in_call"):
+            self.model_for_call = None
+            self.use_in_call.hide()
         for i, button in enumerate(self.nav):
             button.setChecked(i == index)
         if index == 1:
@@ -1020,6 +1033,15 @@ class SetupDialog(QDialog):
         v.addWidget(self.model_rows)
         self.model_note = QLabel("", objectName="muted", wordWrap=True)
         v.addWidget(self.model_note)
+        # opened from a call (Connect services): go back to it with the model chosen here
+        self.model_for_call: str | None = None
+        self.use_in_call = QPushButton("", objectName="save", cursor=Qt.CursorShape.PointingHandCursor)
+        self.use_in_call.clicked.connect(self.back_to_call_with_model)
+        self.use_in_call.hide()
+        back_row = QHBoxLayout()
+        back_row.addWidget(self.use_in_call)
+        back_row.addStretch(1)
+        v.addLayout(back_row)
         v.addStretch(1)
         return page
 
@@ -1113,6 +1135,8 @@ class SetupDialog(QDialog):
         self.call_note.setText("")
         self.delete_call_btn.setVisible(False)
         self._saved_state = None
+        self.set_call_choice(self.default_choice())
+        self.scan_services()
         self.pages.setCurrentIndex(1)
         self.refresh()
         self.call_name.setFocus()
@@ -1133,12 +1157,9 @@ class SetupDialog(QDialog):
         if style := call.get("style"):
             self.set_style(Style(**{k: v for k, v in style.items() if k in STYLE_KEYS}))
         provider_id = providers.provider(call.get("provider")).id
-        if call.get("model"):
-            self.settings.setValue(f"model_{provider_id}", call["model"])  # preselected when the list arrives
-        if provider_id != self.provider_id():
-            self.provider.setCurrentIndex(max(self.provider.findData(provider_id), 0))
-        else:
-            self.check_connection()
+        # the call's own model; the Model page is not touched (it holds the default for new calls)
+        self.set_call_choice((provider_id, call["model"]) if call.get("model") else self.default_choice())
+        self.scan_services()
         self.delete_call_btn.setVisible(True)
         self.pages.setCurrentIndex(1)
         self._saved_state = self.call_state()
@@ -1148,7 +1169,8 @@ class SetupDialog(QDialog):
         """What a saved call holds, to tell whether the screen differs from what was saved."""
         return {"name": self.call_name.text().strip(), "docs": list(self.paths_),
                 "situation": self.situation.text().strip(), "vocabulary": self.vocabulary.text().strip(),
-                "provider": self.provider_id(), "model": self.model.currentData(), "style": asdict(self.current_style())}
+                "provider": self.call_choice[0] if self.call_choice else None,
+                "model": self.call_choice[1] if self.call_choice else None, "style": asdict(self.current_style())}
 
     def update_save_state(self) -> None:
         if not hasattr(self, "save_btn"):
@@ -1185,7 +1207,8 @@ class SetupDialog(QDialog):
         calls = [c for c in self.saved_calls() if c["id"] != call_id]
         calls.insert(0, {"id": call_id, "name": name[:60], "docs": list(self.paths_),
                          "situation": self.situation.text().strip(), "vocabulary": self.vocabulary.text().strip(),
-                         "provider": self.provider_id(), "model": self.model.currentData(),
+                         "provider": self.call_choice[0] if self.call_choice else self.provider_id(),
+                         "model": self.call_choice[1] if self.call_choice else None,
                          "style": asdict(self.current_style())})
         self.settings.setValue("calls", json.dumps(calls))
         self.current_call = call_id
@@ -1207,19 +1230,129 @@ class SetupDialog(QDialog):
 
     def open_model_page(self) -> None:
         self.back_to_calls()
+        self.model_for_call = self.current_call
         self.show_home_page(3)
+        self.show_use_in_call()
 
-    def show_ai_summary(self) -> None:
-        """The call form's line: the service and model this call uses, or that it is not connected yet."""
-        if not hasattr(self, "ai_summary"):
+    def show_use_in_call(self) -> None:
+        """On the Model page, after Connect services in a call: a button back to that call with this model."""
+        if not hasattr(self, "use_in_call"):
             return
-        colours = theme.palette()
-        service = providers.provider(self.provider_id()).name.split(" ·")[0]
+        call = next((c for c in self.saved_calls() if c["id"] == self.model_for_call), None)
         model = self.model.currentData()
-        if getattr(self, "connected", False) and model:
-            self.ai_summary.setText(f"{service} · {model}")
+        self.use_in_call.setVisible(bool(call and model and self.connected))
+        if call and model:
+            self.use_in_call.setText(f"Use {model} in “{call.get('name') or 'this call'}” ›")
+
+    def back_to_call_with_model(self) -> None:
+        call_id, choice = self.model_for_call, (self.provider_id(), self.model.currentData())
+        self.model_for_call = None
+        self.use_in_call.hide()
+        self.open_call(call_id)
+        self.set_call_choice(choice)
+        self.refresh()
+
+    # this call's model: picked in the call form from every connected service (like choosing a model in an app
+    # that keeps several accounts); the Model page connects services and sets the default for new calls
+    def service_allowed(self, provider_id: str) -> bool:
+        m = self.managed
+        if m is None:
+            return True
+        if m.error:
+            return False
+        return provider_id == m.provider if m.locked else m.allows(provider_id)
+
+    def default_choice(self) -> tuple[str, str] | None:
+        """What a new call uses: the Model page's choice, or what IT fixed."""
+        provider_id = default_provider(self.settings)
+        fixed = self.managed.model if self.managed and not self.managed.error and self.managed.provider == provider_id else ""
+        model = fixed or str(self.settings.value(f"model_{provider_id}") or "")
+        return (provider_id, model) if model else None
+
+    def scan_services(self) -> None:
+        """Ask every usable service for its models, in the background: those with a key, the local servers, and
+        your own server once it has an address. Each answer fills the call form's list as it arrives."""
+        import threading
+        self.scanned_ids = set()
+        for p in providers.available():
+            if not self.service_allowed(p.id):
+                continue
+            key, _ = providers.api_key(p.id)
+            fixed = self.managed_address(p.id)
+            address = fixed if fixed is not None else ("" if p.key_required else str(self.settings.value(f"address_{p.id}") or ""))
+            if (p.key_required and not key) or (p.base_url == "" and not address):
+                self.service_scanned(p.id, [])
+                continue
+
+            def run(p=p, key=key, address=address) -> None:
+                try:
+                    models = providers.list_models(p.id, key, address)
+                except Exception:
+                    models = []  # not running, wrong key, unreachable: not in the list
+                self.scanned.emit(p.id, models)
+            threading.Thread(target=run, daemon=True).start()
+
+    def service_scanned(self, provider_id: str, models: list) -> None:
+        self.scanned_ids.add(provider_id)
+        if models:
+            self.service_models[provider_id] = list(models)
         else:
-            self.ai_summary.setText(f'<span style="color:{colours["danger"]};">●</span> {service} · not connected')
+            self.service_models.pop(provider_id, None)
+        self.fill_call_models()
+
+    def fill_call_models(self) -> None:
+        """The call form's list: every connected service's models, and this call's choice even if its service is
+        not connected now (marked, so the call does not silently change model)."""
+        choice = self.call_choice
+        self.call_model.blockSignals(True)
+        self.call_model.clear()
+        for p in providers.available():
+            for model in self.service_models.get(p.id, []):
+                self.call_model.addItem(f"{service_name(p.id)} · {model}", f"{p.id}|{model}")
+        if choice is None and self.call_model.count():  # a new call before the Model page had a model
+            default = self.default_choice()
+            found = self.call_model.findData(f"{default[0]}|{default[1]}") if default else -1
+            choice = self.call_choice = tuple(self.call_model.itemData(max(found, 0)).split("|", 1))
+        if choice and self.call_model.findData(f"{choice[0]}|{choice[1]}") < 0:
+            state = "not connected" if choice[0] in self.scanned_ids else "checking…"
+            self.call_model.addItem(f"{service_name(choice[0])} · {choice[1]} · {state}", f"{choice[0]}|{choice[1]}")
+        self.call_model.setPlaceholderText("Connect a service on Model, or start Ollama or LM Studio")
+        self.call_model.setCurrentIndex(self.call_model.findData(f"{choice[0]}|{choice[1]}") if choice else -1)
+        self.call_model.blockSignals(False)
+        self.call_choice_changed()
+
+    def set_call_choice(self, choice: tuple[str, str] | None) -> None:
+        self.call_choice = choice
+        self.fill_call_models()
+
+    def call_model_picked(self) -> None:
+        data = self.call_model.currentData()
+        if data:
+            self.call_choice = tuple(data.split("|", 1))
+            self.call_choice_changed()
+            self.refresh()
+
+    def call_choice_changed(self) -> None:
+        """Preparing answers needs Anthropic's separate question check."""
+        anthropic = bool(self.call_choice) and self.call_choice[0] == "anthropic"
+        self.prepare_on.setEnabled(anthropic)
+        self.prepare_n.setEnabled(anthropic and self.prepare_on.isChecked())
+        self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate)."
+                                   if anthropic else "Available with Anthropic: other services write every answer live.")
+        self.update_save_state()
+
+    def call_ready(self) -> bool:
+        """This call's model is offered by a service that answered."""
+        choice = getattr(self, "call_choice", None)
+        return bool(choice) and choice[1] in getattr(self, "service_models", {}).get(choice[0], [])
+
+    def save_default(self) -> None:
+        """The Model page's service and model: what new calls use, kept at once."""
+        model = self.model.currentData()
+        if model:
+            self.settings.setValue("provider", self.provider_id())
+            self.settings.setValue(f"model_{self.provider_id()}", model)
+        self.show_use_in_call()
 
     def provider_id(self) -> str:
         return self.provider.currentData() or providers.DEFAULT
@@ -1238,13 +1371,8 @@ class SetupDialog(QDialog):
         self.address_field.setText(fixed if fixed is not None else address)
         self.address_field.setCursorPosition(0)  # show the start of a long address, not its end
         self.address_field.setReadOnly(fixed is not None and self.managed.locked)
-        self.prepare_on.setEnabled(anthropic)
-        self.prepare_n.setEnabled(anthropic and self.prepare_on.isChecked())
-        self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate)."
-                                   if anthropic else "Available with Anthropic: other services write every answer live.")
         self.model.clear()
         self.connected = False  # until this service is checked
-        self.show_ai_summary()
         self.check_connection()
 
     def managed_address(self, provider_id: str) -> str | None:
@@ -1275,7 +1403,7 @@ class SetupDialog(QDialog):
             self.conn_actions.addWidget(b)
             self.conn_links.append(b)
         self.connected = bool(ok)
-        self.show_ai_summary()
+        self.show_use_in_call()
         self.refresh()
 
     def check_connection(self) -> None:
@@ -1324,6 +1452,7 @@ class SetupDialog(QDialog):
             return  # the choice changed while checking
         service = providers.provider(provider_id)
         name = service.name.split(" ·")[0]
+        self.service_scanned(provider_id, result.get("models", []) if result.get("ok") else [])
         if not result.get("ok"):
             self.model.setPlaceholderText("Start the local server to see its models" if not service.key_required
                                           else "Fix the key to see the models")
@@ -1338,6 +1467,8 @@ class SetupDialog(QDialog):
                                 [("Change", self.remove_key)] if result.get("credential_store") else [])
             return
         models, suggested = result.get("models", []), result.get("suggested")
+        if not service.key_required and self.managed_address(provider_id) is None:  # the address that worked
+            self.settings.setValue(f"address_{provider_id}", self.address_field.text().strip())
         saved = self.settings.value(f"model_{provider_id}")
         self.model.blockSignals(True)
         self.model.clear()
@@ -1359,6 +1490,7 @@ class SetupDialog(QDialog):
         if fixed_model and fixed_model in models:  # the model IT chose comes first
             self.model.setCurrentIndex(max(self.model.findData(fixed_model), 0))
         self.set_connection(f"{status} · {len(models)} model{'s' if len(models) != 1 else ''}", True, actions)
+        self.save_default()
 
     def show_key_field(self) -> None:
         """Your own server: a key or token is optional, so its field shows only when asked for."""
