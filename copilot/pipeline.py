@@ -23,15 +23,18 @@ class Show:
     at: float  # time.perf_counter()
 
 
-def respond(copilot: PreparedCopilot, line: str, before: str = "") -> Iterator[Show]:
+def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool = False) -> Iterator[Show]:
+    """`asked`: the person typed the line, or another app asked it (mcp_server ask). It is a question by
+    definition, so the check never drops it, even when the call already covered the same topic."""
     if getattr(copilot, "gatekeeps", False):
-        yield from respond_gated(copilot, line, before)
+        yield from respond_gated(copilot, line, before, asked)
         return
     events: queue.Queue = queue.Queue()
     stop = threading.Event()
 
     def check() -> None:
-        events.put(("verdict", copilot.classify(line, before)))
+        verdict = copilot.classify(line, before)
+        events.put(("verdict", "NEW" if verdict is None and asked else verdict))
 
     def write() -> None:
         for part in copilot.answer(line):
@@ -78,11 +81,12 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "") -> Iterator[S
             return
 
 
-def respond_gated(copilot, line: str, before: str = "") -> Iterator[Show]:
-    """For a copilot whose answer itself says SKIP when the line is not a question (Claude Code)."""
+def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> Iterator[Show]:
+    """For a copilot whose answer itself says SKIP when the line is not a question (Claude Code, OpenAI-compatible
+    services, local models). A question asked directly tells the model to answer it, not to judge it."""
     from .claude_code import SKIP
 
-    stream = copilot.answer(line, before)
+    stream = copilot.answer(line, before, asked=True) if asked else copilot.answer(line, before)
     held = ""
     for part in stream:
         if isinstance(part, Answer):

@@ -18,7 +18,9 @@ The servers are listed in mcp.json, in the shape other MCP apps use:
   }
 
 For each server Murmury reads every resource it lists, the resources named in "resources", and the output of the
-tools named in "tools", calling a tool only when the server marks it read-only. Each user connects with their
+tools named in "tools", calling a tool only when the server marks it read-only. A saved call can instead choose,
+per server, the documents, folders and searches it needs (call_spec): then only those are read, and a server the
+call does not use is not contacted. Each user connects with their
 own credentials, so they see in a call what they may already see. ${env:NAME} takes a value from the environment,
 ${keychain:NAME} from the credential store (service "murmury-connectors", account "mcp:NAME"), so no token sits
 in the file.
@@ -131,7 +133,11 @@ class McpServer:
         try:
             with Client(transport, timeout=float(self.spec.get("timeout", 20))) as client:
                 wanted = [str(u) for u in self.spec.get("resources") or []]
-                listed = [] if self.spec.get("list_resources") is False else client.list_resources()
+                listed = [] if self.spec.get("list_resources") is False else \
+                    client.list_resources(limit=2000 if "folders" in self.spec else 200)
+                if "folders" in self.spec:  # a call's folders: what the server lists under them, as it is today
+                    folders = [str(f) for f in self.spec["folders"]]
+                    listed = [r for r in listed if any(str(r.get("uri") or "").startswith(f) for f in folders)]
                 seen: set[str] = set()
                 for item in [{"uri": u} for u in wanted] + listed:
                     uri = str(item.get("uri") or "")
@@ -152,8 +158,16 @@ class McpServer:
                     name = str(call.get("name", ""))
                     try:
                         tools = client.list_tools() if tools is None else tools
-                        add(str(call.get("title") or name), client.call_read_only_tool(
-                            name, call.get("arguments") or {}, tools))
+                        found = client.call_read_only_tool(name, call.get("arguments") or {}, tools)
+                        follow = call.get("follow") if isinstance(call.get("follow"), dict) else None
+                        if not follow:
+                            add(str(call.get("title") or name), found)
+                            continue
+                        from .mail import subject, thread_ids  # a mail search lists threads: read each in full
+                        for thread in thread_ids(found)[:int(follow.get("most", 15))]:
+                            text = client.call_read_only_tool(str(follow["name"]),
+                                                              {str(follow["argument"]): thread}, tools)
+                            add(f"{call.get('title') or name}: {subject(text) or thread}", text)
                     except McpError as error:
                         problems.append(str(error))
         except NeedsSignIn:
@@ -207,14 +221,44 @@ class _ConfigProblem:
         return [Source(self.name, "mcp", "", warning=self.problem)]
 
 
-def register_configured() -> int:
-    """Register one connector per configured server, replacing the ones from an earlier call. How many."""
+def call_spec(spec: dict, choice: dict) -> dict | None:
+    """The server's settings for one call: only the documents, folders and searches the call chose. None: the call
+    does not use this server. A choice is {"resources": [{"uri", "name"}], "folders": [{"prefix", "name"}],
+    "searches": [{"tool", "argument", "topic"}]}; a folder whose prefix is "" means everything the server lists."""
+    resources = [str(r["uri"]) for r in choice.get("resources") or [] if isinstance(r, dict) and r.get("uri")]
+    folders = [str(f.get("prefix") or "") for f in choice.get("folders") or [] if isinstance(f, dict)]
+    from . import mail
+    searches = []
+    for s in choice.get("searches") or []:
+        if not (isinstance(s, dict) and s.get("tool") and s.get("topic")):
+            continue
+        if isinstance(s.get("mail"), dict):  # written for the day the call starts: "last 3 months" moves on
+            searches.append(mail.tool_call(s["mail"], {**s["mail"].get("how", {}), "tool": str(s["tool"]),
+                                                       "argument": str(s.get("argument") or "query")}, str(s["topic"])))
+        else:
+            searches.append({"name": str(s["tool"]), "arguments": {str(s.get("argument") or "query"): str(s["topic"])},
+                             "title": str(s["topic"])})
+    if not (resources or folders or searches):
+        return None
+    kept = {k: v for k, v in spec.items() if k not in ("resources", "tools", "list_resources", "folders")}
+    return {**kept, "resources": resources, "tools": searches, "list_resources": bool(folders), "folders": folders}
+
+
+def register_configured(choices: dict | None = None) -> int:
+    """Register one connector per configured server, replacing the ones from an earlier call. How many.
+    With a call's `choices` ({server: choice}), only the servers it uses, reading only what it chose."""
     for connector in registered():
         if connector.id.startswith("mcp:"):
             unregister(connector.id)
     servers, problem = configured()
     if problem:
         register(_ConfigProblem(problem))
+    used = 0
     for name, spec in servers.items():
+        if choices is not None:
+            spec = call_spec(spec, choices.get(name) or {})
+            if spec is None:
+                continue
         register(McpServer(name, spec))
-    return len(servers)
+        used += 1
+    return used

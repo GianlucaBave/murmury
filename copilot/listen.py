@@ -117,9 +117,12 @@ class StreamingTranscriber:
     def events(self, on_ready=None, on_restart=None) -> Iterator[Event]:
         """`on_ready()` once the model is loaded and audio flows; `on_restart(reason)` if the helper stops
         and is started again. The helper is restarted until the caller stops iterating."""
+        from . import audio
         self.pool.submit(warm_up).result()
         while True:
             yield from self._run(on_ready)
+            if audio.QUITTING.is_set():  # the app is quitting: the helper was stopped on purpose
+                return
             if on_restart:
                 on_restart("audio capture stopped; restarting")
             time.sleep(1.0)

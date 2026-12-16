@@ -641,6 +641,39 @@ def _csv(path: Path) -> str:
     return "\n".join(rows)
 
 
+SUFFIXES = {".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".odt", ".rtf", ".txt", ".md", ".csv", ".tsv"}
+FOLDER_FILES = 200  # per folder: a call needs a client's folder, not a whole drive
+
+
+def files_in(folder: Path) -> tuple[list[Path], bool]:
+    """The documents Murmury can read in a folder and its subfolders, as the folder is now (so a call linked to a
+    folder also gets the files added to it later), and whether some were left out over FOLDER_FILES. Hidden files,
+    hidden folders and Office's lock files (~$Offer.docx) are skipped."""
+    found: list[Path] = []
+    try:
+        candidates = sorted(folder.rglob("*"))
+    except OSError:
+        return [], False
+    for path in candidates:
+        parts = path.relative_to(folder).parts
+        if any(part.startswith(".") for part in parts) or path.name.startswith("~$"):
+            continue
+        if path.suffix.lower() in SUFFIXES and path.is_file():
+            found.append(path)
+    return found[:FOLDER_FILES], len(found) > FOLDER_FILES
+
+
+def expand(paths: list[str]) -> list[str]:
+    """A call's documents with each folder replaced by the documents in it."""
+    out: list[str] = []
+    for p in paths:
+        path = Path(p)
+        for item in (files_in(path)[0] if path.is_dir() else [path]):
+            if str(item) not in out:
+                out.append(str(item))
+    return out
+
+
 def load(paths: list[Path]) -> list[Source]:
     sources = []
     for path in paths:

@@ -228,6 +228,61 @@ def check(name: str, spec: dict, timeout: float = 10) -> Status:
     return Status(True, "Connected · " + ", ".join(parts), icons=icons, search=search)
 
 
+@dataclass
+class Contents:
+    """What a server offers to choose from, for one call."""
+    resources: list = field(default_factory=list)   # [{"uri", "name"}], as the server lists them
+    search: list = field(default_factory=list)      # (tool, argument) pairs: read-only searches
+    mail: dict | None = None                         # how to search its mail (mail.detect), if it has mail
+    problem: str = ""                                # could not connect, or the person must sign in first
+    sign_in: bool = False
+
+
+def browse(name: str, spec: dict, timeout: float = 20) -> Contents:
+    """Connect to the server and list what a call can use from it: its documents and its read-only searches."""
+    from ..mcp_client import Client, McpError, NeedsSignIn
+
+    try:
+        transport = McpServer(name, spec).transport()
+        with Client(transport, timeout=min(float(spec.get("timeout", timeout)), timeout)) as client:
+            listed = [] if spec.get("list_resources") is False else client.list_resources(limit=2000)
+            tools = client.list_tools()
+    except KeyError as missing:
+        return Contents(problem=f"Missing secret {missing.args[0]}")
+    except NeedsSignIn:
+        return Contents(problem="Sign in to this source on the Sources page first", sign_in=True)
+    except (ValueError, McpError, OSError) as error:
+        return Contents(problem=str(error)[:120] or "Could not connect")
+    resources, seen = [], set()
+    for item in listed:
+        uri = str(item.get("uri") or "")
+        if uri and uri not in seen:
+            seen.add(uri)
+            title = item.get("name") or item.get("title") or uri.rstrip("/").rsplit("/", 1)[-1] or uri
+            resources.append({"uri": uri, "name": str(title)})
+    from .mail import detect
+    return Contents(resources=resources, search=search_tools(tools), mail=detect(tools))
+
+
+def recent_senders(name: str, spec: dict, how: dict, days: int = 90, timeout: float = 20) -> tuple[list, str]:
+    """The people who wrote most in the last `days`, to pick from: [(address, count)], and a problem if any."""
+    from ..mcp_client import Client, McpError, NeedsSignIn
+    from .mail import senders, tool_call
+
+    call = tool_call({"since_days": days}, {**how, "follow": ""}, "recent")
+    try:
+        transport = McpServer(name, spec).transport()
+        with Client(transport, timeout=min(float(spec.get("timeout", timeout)), timeout)) as client:
+            text = client.call_read_only_tool(call["name"], call["arguments"])
+    except KeyError as missing:
+        return [], f"Missing secret {missing.args[0]}"
+    except NeedsSignIn:
+        return [], "Sign in to this source on the Sources page first"
+    except (ValueError, McpError, OSError) as error:
+        return [], str(error)[:120] or "Could not connect"
+    return senders(text), ""
+
+
 TOPIC_ARGUMENTS = ("query", "q", "question", "search", "search_query", "keywords", "text", "prompt")
 
 

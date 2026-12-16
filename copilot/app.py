@@ -720,12 +720,13 @@ def new_card() -> int:
 
 
 def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, before: str, heard_at: float,
-               by: str = "") -> None:
-    """Answer one line on its card; `by` names the app that asked it (mcp_server ask), shown on the card."""
+               by: str = "", asked: bool = False) -> None:
+    """Answer one line on its card; `by` names the app that asked it (mcp_server ask), shown on the card.
+    `asked`: typed by the person or asked by an app, so answered even if the call already covered it."""
     run = RUNS[card] = RUNS.get(card, 0) + 1
     live = ""
     first = None
-    for show in respond(copilot, line, before):
+    for show in respond(copilot, line, before, asked=asked):
         if RUNS[card] != run:
             return
         if show.kind == "dropped":
@@ -755,8 +756,8 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
     from .connectors import mcp
-    if mcp.register_configured():
-        bridge.status.emit("Reading your MCP servers…")
+    if mcp.register_configured(getattr(args, "material", None)):  # a saved call: only the sources it picked
+        bridge.status.emit("Reading your sources…")
     sources.extend(connectors.load_all())
     bridge.sources.emit([Path(p) for p in args.docs])
     bridge.loaded.emit(sources)
@@ -903,6 +904,7 @@ def main(argv: list[str] | None = None) -> None:
         menu_bar = QMenuBar()  # macOS puts the menu bar at the top of the screen
         star = menu_bar.addMenu("Help").addAction("Star Murmury on GitHub")
         star.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(REPO_URL)))
+    quit_on_ctrl_c(app)
     if not args.docs:
         from .setup import SetupDialog
 
@@ -914,6 +916,7 @@ def main(argv: list[str] | None = None) -> None:
         args.prepare, args.model, args.style = config.prepare, config.model, config.style
         args.provider = config.provider
         args.address = config.address
+        args.material = config.material
     else:
         from .setup import default_provider, load_style, settings_store
         args.style = load_style()
@@ -934,7 +937,8 @@ def main(argv: list[str] | None = None) -> None:
     def ask(text: str) -> None:
         if ready.is_set():
             threading.Thread(target=run_answer, args=(holder["copilot"], bridge, new_card(), text, "",
-                                                      time.perf_counter()), daemon=True).start()
+                                                      time.perf_counter()), kwargs={"asked": True},
+                             daemon=True).start()
 
     window = Window(bridge, ask)
     app.aboutToQuit.connect(window.save_window_position)
@@ -959,7 +963,24 @@ def main(argv: list[str] | None = None) -> None:
         app.aboutToQuit.connect(server.stop)
     threading.Thread(target=start, args=(ready, holder, bridge, args), daemon=True).start()
     app.aboutToQuit.connect(count_answered_call)
+    from . import audio
+    app.aboutToQuit.connect(audio.stop_all)
     app.exec()
+
+
+def quit_on_ctrl_c(app) -> QTimer:
+    """Ctrl+C in the terminal quits like closing the window. Python only sees the signal when it runs, so a
+    timer gives it a turn four times a second; without it, KeyboardInterrupt surfaced inside a Qt slot, was
+    printed and ignored, and the audio helper (which got Ctrl+C too) was started again (15 Dec 2026)."""
+    import signal
+    def stop(*_) -> None:
+        app.closeAllWindows()  # the setup screen too, which runs its own loop
+        app.quit()
+    signal.signal(signal.SIGINT, stop)
+    tick = QTimer(app)
+    tick.timeout.connect(lambda: None)
+    tick.start(250)
+    return tick
 
 
 class AddedMaterial:
@@ -1028,7 +1049,7 @@ def ask_from_app(holder: dict, bridge: Bridge, app: str, question: str) -> dict:
     if copilot is None:
         raise ValueError("Murmury is not listening to a call yet")
     card = new_card()
-    run_answer(copilot, bridge, card, question, "", time.perf_counter(), by=app)
+    run_answer(copilot, bridge, card, question, "", time.perf_counter(), by=app, asked=True)
     answered = [q for q in mcp_server.CALL.questions(after=card - 1, limit=100) if q["number"] == card]
     if not answered:
         raise ValueError("Murmury did not take this as a question to answer from the documents")

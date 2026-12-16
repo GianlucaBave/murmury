@@ -169,6 +169,7 @@ def dialog(monkeypatch):
     store.clear()
     store.setValue("tour_done", "true")
     monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
     monkeypatch.setattr(theme, "watch", lambda callback: None)
     made = SetupDialog()
     made.show()
@@ -207,18 +208,16 @@ def test_the_organization_page_lists_what_it_fixed(monkeypatch, tmp_path):
     page.deleteLater()
 
 
-def test_the_service_rows_live_on_the_model_page_and_the_call_form_has_one_line(dialog):
+def test_the_service_rows_live_on_the_model_page_and_the_call_form_picks_a_model(dialog):
     dialog.show_home_page(3)
     page = dialog.home_pages.currentWidget()
     assert page.isAncestorOf(dialog.provider) and page.isAncestorOf(dialog.model)
     assert page.isAncestorOf(dialog.conn_box)
 
     dialog.new_call()
-    assert "not connected" in dialog.ai_summary.text()
-    dialog.model.addItem("claude-sonnet-5-5", "claude-sonnet-5-5")
-    dialog.model.setCurrentIndex(0)
-    dialog.set_connection("Anthropic key works · 1 model", True)
-    assert dialog.ai_summary.text() == "Anthropic · claude-sonnet-5-5"
+    assert dialog.call_model.count() == 0 and not dialog.call_ready()
+    dialog.service_scanned("anthropic", ["claude-sonnet-5-5"])  # a connected service: its models in the call form
+    assert dialog.call_model.currentText() == "Anthropic · claude-sonnet-5-5" and dialog.call_ready()
 
     dialog.open_model_page()
     assert dialog.pages.currentIndex() == 0 and dialog.home_pages.currentIndex() == 3
@@ -234,6 +233,7 @@ def test_a_locked_service_says_so_on_the_model_page(monkeypatch, tmp_path):
     QApplication.instance() or QApplication([])
     settings_store().setValue("tour_done", "true")
     monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
     monkeypatch.setattr(theme, "watch", lambda callback: None)
     made = SetupDialog()
     assert "fixed the AI service" in made.model_note.text() and not made.provider.isEnabled()
