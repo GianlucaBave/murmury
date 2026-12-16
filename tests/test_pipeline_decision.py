@@ -1,4 +1,5 @@
 from copilot.pipeline import respond
+from copilot.answer import Answer
 
 
 class FakeDecision:
@@ -21,7 +22,7 @@ class FakeCopilot:
 
     def answer(self, line, before=""):
         self.calls.append(line)
-        yield "A useful answer to the question."
+        yield Answer(line, "SAY: A useful answer.", 0.1, 0.2)
 
 
 def test_confident_non_question_skips_large_model():
