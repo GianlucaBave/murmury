@@ -1,11 +1,13 @@
 """The material the copilot answers from: the files chosen before the call, turned into text.
 
 PDF pages keep their page number, so an answer can point to it. Spreadsheets keep their cached
-values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Word and
-OpenDocument (.odt) blocks and PowerPoint slides retain their document order, and presentation
-notes stay with their slide. Saved web pages (.html, .htm) become plain text: the page title first, then
-headings, paragraphs, list items and table rows on their own lines, without scripts, styles or the
-page's navigation, header and footer.
+values (the numbers Excel last computed), sheet by sheet; hidden sheets are skipped. Excel (.xlsx,
+.xlsm), CSV and LibreOffice (.ods) sheets share one shape: `[sheet Name]`, one line per row, each
+cell as `B4=1,200`. Word and OpenDocument text (.odt) blocks and PowerPoint slides retain their
+document order, and presentation notes stay with their slide. Call transcripts (.vtt, .srt) keep
+their timestamps and speakers. Saved web pages (.html, .htm) become plain text: the page title
+first, then headings, paragraphs, list items and table rows on their own lines, without scripts,
+styles or the page's navigation, header and footer.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import csv
 import html
 import posixpath
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from io import StringIO
@@ -24,7 +27,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "csv", "docx", "pptx", "odt", "rtf", "html", "text"
+    kind: str  # "pdf", "xlsx", "ods", "csv", "docx", "pptx", "odt", "rtf", "transcript", "html", "text"
     text: str
     warning: str | None = None
 
@@ -112,8 +115,8 @@ def _odt_inline(element: ET.Element) -> str:
             parts.append("\t")
         elif child.tag == _ODT_TEXT + "line-break":
             parts.append("\n")
-        elif child.tag == _ODT_TEXT + "note":
-            pass  # footnote bodies are not part of the sentence
+        elif child.tag in (_ODT_TEXT + "note", _ODT_OFFICE + "annotation"):
+            pass  # footnotes and comments are not part of the sentence/text
         else:
             parts.append(_odt_inline(child))
         parts.append(child.tail or "")
@@ -177,6 +180,103 @@ def _odt(path: Path) -> str:
         root = ET.fromstring(archive.read("content.xml"))
     body = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}text")
     return "\n\n".join(_odt_blocks(body)) if body is not None else ""
+
+
+_ODT_STYLE = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+# Calc fills a sheet to the end with one repeated empty cell or row. Expanding that as written
+# would give a million cells or lines, so a repeat copies at most this many times.
+_ODS_MAX_REPEAT = 1_000
+
+
+def _ods_repeat(value: str | None) -> int:
+    """A table:number-rows-repeated or table:number-columns-repeated count; 1 when absent or bad.
+
+    The full count is kept so row/column coordinates stay right; callers cap only how many
+    copies they materialize.
+    """
+    try:
+        repeat = int(value or "1")
+    except ValueError:
+        return 1
+    return repeat if repeat > 0 else 1
+
+
+def _ods_cell_paragraphs(element: ET.Element):
+    """Paragraphs of a cell, skipping office:annotation comment subtrees."""
+    for child in element:
+        if child.tag == _ODT_OFFICE + "annotation":
+            continue
+        if child.tag in (_ODT_TEXT + "p", _ODT_TEXT + "h"):
+            yield child
+        else:
+            yield from _ods_cell_paragraphs(child)
+
+
+def _ods_cell_text(cell: ET.Element) -> str:
+    """The text of one spreadsheet cell: its paragraphs, joined on one line."""
+    paragraphs = [
+        text
+        for paragraph in _ods_cell_paragraphs(cell)
+        if (text := _odt_inline(paragraph).strip())
+    ]
+    return " ".join(paragraphs)
+
+
+def _ods_hidden_styles(root: ET.Element) -> set[str]:
+    """The style names whose table properties hide the sheet that uses them."""
+    hidden = set()
+    for style in root.iter(_ODT_STYLE + "style"):
+        properties = style.find(_ODT_STYLE + "table-properties")
+        if properties is not None and properties.get(_ODT_TABLE + "display") == "false":
+            hidden.add(style.get(_ODT_STYLE + "name", ""))
+    return hidden
+
+
+def _ods_cells(row: ET.Element) -> list[tuple[int, str]]:
+    """(column number, text) for the populated cells of one row, repeated cells counted."""
+    cells = []
+    column = 1
+    for cell in row:
+        if cell.tag not in (_ODT_TABLE + "table-cell", _ODT_TABLE + "covered-table-cell"):
+            continue
+        span = _ods_repeat(cell.get(_ODT_TABLE + "number-columns-repeated"))
+        # A covered cell is hidden under a merged one: it holds no value of its own.
+        value = _ods_cell_text(cell) if cell.tag == _ODT_TABLE + "table-cell" else ""
+        if value:
+            cells.extend((column + offset, value) for offset in range(min(span, _ODS_MAX_REPEAT)))
+        column += span
+    return cells
+
+
+def _ods(path: Path) -> str:
+    """OpenDocument spreadsheet (LibreOffice .ods), shaped like the Excel output."""
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    spreadsheet = root.find(f"{_ODT_OFFICE}body/{_ODT_OFFICE}spreadsheet")
+    if spreadsheet is None:
+        return ""
+    hidden_styles = _ods_hidden_styles(root)
+    sheets = []
+    for table in spreadsheet.iter(_ODT_TABLE + "table"):
+        if table.get(_ODT_TABLE + "display") == "false":
+            continue
+        if table.get(_ODT_TABLE + "style-name", "") in hidden_styles:
+            continue
+        rows = []
+        row_number = 0
+        for row in table.iter(_ODT_TABLE + "table-row"):
+            span = _ods_repeat(row.get(_ODT_TABLE + "number-rows-repeated"))
+            cells = _ods_cells(row)
+            # Empty repeated rows are how LibreOffice fills the sheet to the bottom:
+            # advance the row number once instead of walking every one of them.
+            if cells:
+                for offset in range(min(span, _ODS_MAX_REPEAT)):
+                    number = row_number + offset + 1
+                    rows.append(" | ".join(f"{_column_letter(column)}{number}={value}" for column, value in cells))
+            row_number += span
+        if rows:
+            sheets.append(f"[sheet {table.get(_ODT_TABLE + 'name', '')}]\n" + "\n".join(rows))
+    return "\n\n".join(sheets)
 
 
 def _rtf(path: Path) -> str:
@@ -650,16 +750,17 @@ def _delimiter(text: str) -> str:
     return best
 
 
+def _column_letter(number: int) -> str:
+    """1 -> A, 26 -> Z, 27 -> AA: the letter a spreadsheet shows above a column."""
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(ord("A") + remainder) + letters
+    return letters
+
+
 def _csv(path: Path) -> str:
     """Read CSV rows as spreadsheet-style cell references."""
-
-    def column_letter(number: int) -> str:
-        letters = ""
-        while number:
-            number, remainder = divmod(number - 1, 26)
-            letters = chr(ord("A") + remainder) + letters
-        return letters
-
     text = _text(path)
     delimiter = "\t" if path.suffix.lower() == ".tsv" else _delimiter(text)
     reader = csv.reader(StringIO(text, newline=""), delimiter=delimiter)
@@ -667,7 +768,7 @@ def _csv(path: Path) -> str:
     rows = []
     for row_number, row in enumerate(reader, start=1):
         cells = [
-            f"{column_letter(column_number)}{row_number}={value}"
+            f"{_column_letter(column_number)}{row_number}={value}"
             for column_number, value in enumerate(row, start=1)
             if value != ""
         ]
@@ -675,6 +776,140 @@ def _csv(path: Path) -> str:
             rows.append(" | ".join(cells))
 
     return "\n".join(rows)
+
+
+def _parse_timestamp(raw: str, *, srt: bool) -> int | None:
+    """Parse a WebVTT or SubRip timestamp into whole seconds, or None if malformed."""
+    sep = r"[,.]" if srt else r"\."
+    match = re.fullmatch(rf"(?:(\d+):)?(\d{{2}}):(\d{{2}}){sep}\d{{3}}", raw.strip())
+    if not match:
+        return None
+    hours = int(match.group(1)) if match.group(1) is not None else 0
+    minutes = int(match.group(2))
+    seconds = int(match.group(3))
+    if minutes >= 60 or seconds >= 60:
+        return None
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _format_timestamp(seconds: int, *, include_hours: bool) -> str:
+    """Format whole seconds as mm:ss, or hh:mm:ss when include_hours is True."""
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    if include_hours or hours:
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
+
+
+_VOICE_RE = re.compile(r"<v(?:\.[^>\s]+)*\s+([^>]+)>")
+
+
+def _strip_cue_segment(segment: str) -> str:
+    """Strip inline tags/entities and collapse whitespace in a cue segment."""
+    cleaned = re.sub(r"<[^>]+>", "", segment)
+    return " ".join(html.unescape(cleaned).split())
+
+
+def _extract_prefix_speaker(cleaned: str) -> tuple[str | None, str]:
+    """Extract optional 'Speaker: text' prefix from plain cue text."""
+    prefix_match = re.match(r"^([^\W\d_][\w .'-]{0,59}):\s+(.+)$", cleaned)
+    if prefix_match:
+        return prefix_match.group(1).strip(), prefix_match.group(2).strip()
+    return None, cleaned
+
+
+def _clean_cue_text(lines: list[str]) -> list[tuple[str | None, str]]:
+    """Extract (speaker, text) turns from cue text lines, splitting multi-voice cues."""
+    raw = " ".join(line.strip() for line in lines if line.strip())
+    if not raw:
+        return []
+    matches = list(_VOICE_RE.finditer(raw))
+    if not matches:
+        cleaned = _strip_cue_segment(raw)
+        if not cleaned:
+            return []
+        return [_extract_prefix_speaker(cleaned)]
+    turns: list[tuple[str | None, str]] = []
+    if matches[0].start() > 0:
+        leading = _strip_cue_segment(raw[: matches[0].start()])
+        if leading:
+            turns.append(_extract_prefix_speaker(leading))
+    for idx, match in enumerate(matches):
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(raw)
+        cleaned = _strip_cue_segment(raw[match.end() : end])
+        if cleaned:
+            turns.append((match.group(1).strip(), cleaned))
+    return turns
+
+
+def _format_turns(cues: list[tuple[int, str | None, str]]) -> str:
+    """Merge consecutive cues from the same speaker and format as [mm:ss] Speaker: text."""
+    merged: list[tuple[int, str | None, str]] = []
+    for start, speaker, text in cues:
+        if not text:
+            continue
+        if merged and speaker is not None and merged[-1][1] == speaker:
+            prev_start, prev_speaker, prev_text = merged[-1]
+            merged[-1] = (prev_start, prev_speaker, f"{prev_text} {text}")
+        else:
+            merged.append((start, speaker, text))
+    if not merged:
+        return ""
+    include_hours = any(ts >= 3600 for ts, _, _ in merged)
+    lines = []
+    for ts, speaker, text in merged:
+        stamp = _format_timestamp(ts, include_hours=include_hours)
+        lines.append(f"[{stamp}] {speaker}: {text}" if speaker else f"[{stamp}] {text}")
+    return "\n".join(lines)
+
+
+def _parse_transcript_blocks(text: str, *, srt: bool) -> str:
+    """Parse WebVTT or SubRip cue blocks into clean, citable turns."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not normalized:
+        return ""
+    cues: list[tuple[int, str | None, str]] = []
+    for block in re.split(r"\n[ \t]*\n+", normalized):
+        lines = [line for line in block.split("\n") if line.strip() != ""]
+        if not lines:
+            continue
+        first = lines[0].strip()
+        if not srt and (
+            first.startswith("WEBVTT")
+            or first == "NOTE"
+            or first.startswith(("NOTE ", "NOTE\t"))
+            or first == "STYLE"
+            or first.startswith(("STYLE ", "STYLE\t"))
+            or first == "REGION"
+            or first.startswith(("REGION ", "REGION\t"))
+        ):
+            continue
+        timing_idx = next((i for i, line in enumerate(lines) if "-->" in line), None)
+        if timing_idx is None:
+            continue
+        left, right = lines[timing_idx].split("-->", 1)
+        start_token = left.strip()
+        end_tokens = right.strip().split()
+        if not end_tokens:
+            continue
+        start_secs = _parse_timestamp(start_token, srt=srt)
+        end_secs = _parse_timestamp(end_tokens[0], srt=srt)
+        if start_secs is None or end_secs is None:
+            continue
+        for speaker, cue_text in _clean_cue_text(lines[timing_idx + 1 :]):
+            if cue_text:
+                cues.append((start_secs, speaker, cue_text))
+    return _format_turns(cues)
+
+
+def _vtt(path: Path) -> str:
+    """Load a WebVTT (.vtt) transcript into clean, citable turns."""
+    return _parse_transcript_blocks(_text(path), srt=False)
+
+
+def _srt(path: Path) -> str:
+    """Load a SubRip (.srt) transcript into clean, citable turns."""
+    return _parse_transcript_blocks(_text(path), srt=True)
 
 
 def load(paths: list[Path]) -> list[Source]:
@@ -693,8 +928,12 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "pptx"
         elif suffix == ".odt":
             kind = "odt"
+        elif suffix == ".ods":
+            kind = "ods"
         elif suffix == ".rtf":
             kind = "rtf"
+        elif suffix in (".vtt", ".srt"):
+            kind = "transcript"
         elif suffix in (".html", ".htm"):
             kind = "html"
         else:
@@ -717,8 +956,14 @@ def load(paths: list[Path]) -> list[Source]:
             elif kind == "odt":
                 text = _odt(path)
                 warning = None
+            elif kind == "ods":
+                text = _ods(path)
+                warning = None
             elif kind == "rtf":
                 text = _rtf(path)
+                warning = None
+            elif kind == "transcript":
+                text = _vtt(path) if suffix == ".vtt" else _srt(path)
                 warning = None
             elif kind == "html":
                 text = _html(path)
