@@ -793,6 +793,11 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
             if service.key_required and not key:
                 raise RuntimeError(f"no {service.name} key: add one on the setup screen")
             copilot = OpenAICopilot(text, args.situation, service, key or "local", args.model, args.style)
+            if service.id in {"ollama", "lm-studio"} and getattr(args, "decision_model", "laya") == "laya":
+                from .decision import LayaDecisionModel
+                copilot.local_decider = LayaDecisionModel(
+                    threshold=getattr(args, "decision_threshold", 0.80)
+                )
     except Exception as error:
         bridge.status.emit(f"Could not reach the model: {str(error)[:120]}")
         return
@@ -914,6 +919,8 @@ def main(argv: list[str] | None = None) -> None:
         args.prepare, args.model, args.style = config.prepare, config.model, config.style
         args.provider = config.provider
         args.address = config.address
+        args.decision_model = config.decision_model
+        args.decision_threshold = config.decision_threshold
     else:
         from .setup import default_provider, load_style, settings_store
         args.style = load_style()
@@ -923,6 +930,11 @@ def main(argv: list[str] | None = None) -> None:
         args.model = (args.model or fixed_model or settings_store().value(f"model_{args.provider}")
                       or "claude-sonnet-5-5")
         args.address = args.address or settings_store().value(f"address_{args.provider}") or ""
+        args.decision_model = settings_store().value("decision_model", "laya")
+        try:
+            args.decision_threshold = float(settings_store().value("decision_threshold", 0.80))
+        except (TypeError, ValueError):
+            args.decision_threshold = 0.80
     global MAX_LINES, FORMAT
     MAX_LINES = args.style.lines
     FORMAT = args.style.format
