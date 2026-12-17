@@ -164,3 +164,56 @@ def test_setup_accepts_html_files():
 
     assert {".html", ".htm"} <= SUFFIXES
     assert "*.html" in TYPES and "*.htm" in TYPES
+
+
+def test_svg_titles_are_not_added_to_the_page_title(tmp_path):
+    path = _page(
+        tmp_path,
+        "icons.html",
+        "<title>Acme pricing</title><body>"
+        '<nav><a href="/"><svg><title>Menu</title></svg></a></nav>'
+        "<p>Download <svg><title>arrow</title><path d='M0 0'/></svg> the report</p></body>",
+    )
+
+    assert load([path])[0].text == "Acme pricing\nDownload the report"
+
+
+def test_text_inside_inline_svg_is_dropped(tmp_path):
+    path = _page(
+        tmp_path,
+        "report.html",
+        "<head><title>Report</title></head><body><svg><title>menu icon</title>"
+        "<text x='0' y='10'>chart label</text></svg><p>Revenue 3M</p></body>",
+    )
+
+    assert load([path])[0].text == "Report\nRevenue 3M"
+
+
+def test_only_the_first_title_names_the_page(tmp_path):
+    path = _page(tmp_path, "two.html", "<title>First</title><title>Second</title><p>Body</p>")
+
+    assert load([path])[0].text == "First\nBody"
+
+
+def test_header_and_footer_inside_an_article_are_kept(tmp_path):
+    path = _page(
+        tmp_path,
+        "article.html",
+        "<title>Site</title><header><a href='/'>Home</a></header>"
+        "<article><header><h1>Q3 pricing</h1><p>By Ann</p></header>"
+        "<p>Price is 40 EUR.</p><footer>Updated 1 Dec</footer></article>"
+        "<footer>Copyright 2026</footer>",
+    )
+
+    assert load([path])[0].text == "Site\nQ3 pricing\nBy Ann\nPrice is 40 EUR.\nUpdated 1 Dec"
+
+
+def test_header_inside_main_or_section_is_kept(tmp_path):
+    path = _page(
+        tmp_path,
+        "sections.html",
+        "<main><header><h1>Handbook</h1></header>"
+        "<section><header><h2>Leave</h2></header><p>25 days a year.</p></section></main>",
+    )
+
+    assert load([path])[0].text == "Handbook\nLeave\n25 days a year."

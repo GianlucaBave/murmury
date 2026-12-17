@@ -31,7 +31,8 @@ to `%ProgramFiles%`; a file in `%ProgramData%` is refused, because any user can 
 `mcp_server`, controls other apps. See [Managed settings](managed-settings.md).
 
 **Saved web pages as call material.** Add a page saved from the browser (`.html`, `.htm`): Murmury keeps its
-title, headings, paragraphs, lists and tables, and leaves out scripts, styles, menus, header and footer. See
+title, headings, paragraphs, lists and tables, and leaves out scripts, styles, icons, menus and the site's
+header and footer. See
 [Documents and call material](documents.md).
 
 ## 0.2.0, 12 December 2026

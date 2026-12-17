@@ -7,7 +7,7 @@ cell as `B4=1,200`. Word and OpenDocument text (.odt) blocks and PowerPoint slid
 document order, and presentation notes stay with their slide. Call transcripts (.vtt, .srt) keep
 their timestamps and speakers. Saved web pages (.html, .htm) become plain text: the page title
 first, then headings, paragraphs, list items and table rows on their own lines, without scripts,
-styles or the page's navigation, header and footer.
+styles, inline SVG or the site's navigation, header and footer.
 """
 
 from __future__ import annotations
@@ -600,8 +600,13 @@ def _text(path: Path) -> str:
     return path.read_text(encoding="latin-1")
 
 
-# Parts of a saved page that are not its content: code, styling, and the site's menus and banners.
-_HTML_SKIPPED = {"script", "style", "noscript", "template", "nav", "header", "footer"}
+# Parts of a saved page that are not its content: code, styling, icons and the site's menus. Inline
+# SVG is skipped whole, so an icon's <title> (its tooltip) never reaches the text or the page title.
+_HTML_SKIPPED = {"script", "style", "noscript", "template", "svg", "nav"}
+# The site's banner and footer. Inside an article, main or section they hold that part's own title
+# or byline instead, so there they are read like any other block.
+_HTML_CHROME = {"header", "footer"}
+_HTML_SECTIONS = {"article", "main", "section"}
 # Tags that start a new line: headings, paragraphs, list items, table rows and other blocks.
 _HTML_BLOCKS = {
     "address", "article", "aside", "blockquote", "dd", "details", "div", "dl", "dt", "figcaption",
@@ -623,7 +628,9 @@ class _HTMLText(HTMLParser):
         self._cells: list[str] | None = None  # the cells of the open table row
         self._skipped: list[str] = []  # open tags whose text is dropped
         self._in_title = False
+        self._title_done = False  # only the document's first <title> names the page
         self._in_head = False
+        self._sections = 0  # open article, main and section elements
         self._pre = 0
 
     def _flush(self) -> None:
@@ -646,17 +653,21 @@ class _HTMLText(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list) -> None:
         if tag in _HTML_BLOCKS or tag in _HTML_CELLS or tag == "tr":
             self._in_head = False  # a page whose <head> is never closed still has a body
-        if tag == "title":
-            self._in_title = True
+        if tag in _HTML_SKIPPED or (tag in _HTML_CHROME and not self._sections):
+            if tag == "nav" or tag in _HTML_CHROME:  # blocks end the line; an icon or script inside a sentence does not
+                self._flush()
+            self._skipped.append(tag)
+        elif self._skipped:
+            return
+        elif tag == "title":
+            if self._title_done:  # a later <title> is not part of the text either
+                self._skipped.append(tag)
+            else:
+                self._in_title = True
         elif tag == "head":
             self._in_head = True
         elif tag == "body":
             self._in_head = False
-        elif tag in _HTML_SKIPPED:
-            self._flush()
-            self._skipped.append(tag)
-        elif self._skipped:
-            return
         elif tag == "br":
             self._words.append("\n" if self._pre else " ")
             if not self._pre:
@@ -671,10 +682,12 @@ class _HTMLText(HTMLParser):
             self._flush()
             if self._cells is None:  # a cell outside a row still starts its own row
                 self._cells = []
-        elif tag in _HTML_BLOCKS:
+        elif tag in _HTML_BLOCKS or tag in _HTML_CHROME or tag in _HTML_SECTIONS:
             self._flush()
             if tag == "pre":
                 self._pre += 1
+            elif tag in _HTML_SECTIONS:
+                self._sections += 1
 
     def handle_startendtag(self, tag: str, attrs: list) -> None:
         # <br/> and <hr/>: the same break as the plain tag, and no end tag follows.
@@ -682,24 +695,27 @@ class _HTMLText(HTMLParser):
             self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "title":
-            self._in_title = False
-        elif tag == "head":
-            self._in_head = False
-        elif tag in _HTML_SKIPPED:
+        if self._skipped:
             if tag in self._skipped:  # a stray end tag is ignored
                 while self._skipped.pop() != tag:
                     pass
-        elif self._skipped:
             return
+        if tag == "title":
+            if self._in_title:
+                self._in_title = False
+                self._title_done = True
+        elif tag == "head":
+            self._in_head = False
         elif tag == "tr" or (tag == "table" and self._cells is not None):
             self._end_row()
         elif tag in _HTML_CELLS:
             self._flush()
-        elif tag in _HTML_BLOCKS:
+        elif tag in _HTML_BLOCKS or tag in _HTML_CHROME or tag in _HTML_SECTIONS:
             self._flush()
             if tag == "pre" and self._pre:
                 self._pre -= 1
+            elif tag in _HTML_SECTIONS and self._sections:
+                self._sections -= 1
 
     def handle_data(self, data: str) -> None:
         if self._in_title:
