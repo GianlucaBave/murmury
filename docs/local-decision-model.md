@@ -46,10 +46,18 @@ Do not compare the model's reported confidence with accuracy: the benchmark's la
 utterances are the measure. Record the output in the PR; Apple Silicon measurements
 must be collected on the actual target device.
 
-## Model provenance
+## Model and package provenance
 
-- Python package: [laya-mlx on PyPI](https://pypi.org/project/laya-mlx/).
-- MLX port source: [mizorewww/laya-mlx](https://github.com/mizorewww/laya-mlx).
-- Model checkpoint: [aac6fef/laya-mlx on Hugging Face](https://huggingface.co/aac6fef/laya-mlx).
-- Package and checkpoint publisher/licence details must be confirmed from their
-  metadata and model card in issue #20 before the dependency is approved.
+- **Python package:** [laya-mlx 0.12.0 on PyPI](https://pypi.org/project/laya-mlx/0.12.0/).
+  PyPI lists maintainer account `aac6fef`, Apache-2.0, a 397.1 kB wheel and
+  a 357.7 kB source archive (754.8 kB combined). PyPI reports no provenance
+  attestations for these release files.
+- **MLX port source:** [mizorewww/laya-mlx](https://github.com/mizorewww/laya-mlx),
+  an independent port under Apache-2.0; it is not an official Convai Innovations release.
+- **Weights:** [aac6fef/laya-mlx on Hugging Face](https://huggingface.co/aac6fef/laya-mlx).
+  The checkpoint publisher is `aac6fef`; the model card declares Apache-2.0,
+  lists 421M FP16 parameters and reports approximately 843 MB on disk.
+  It is converted from the upstream `convaiinnovations/laya` checkpoint.
+
+The package wheel and model weights are separate downloads. The wheel is about
+0.4 MB; the first model load fetches approximately 843 MB of weights.
