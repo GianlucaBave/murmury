@@ -1,7 +1,7 @@
 """Local typed question decisions for Ollama and LM Studio answer providers.
 
-The optional Laya-MLX dependency is imported lazily so non-Apple-Silicon installs and
-unit tests do not download model weights or load MLX.
+Laya-MLX is imported lazily so other platforms and unit tests do not load MLX
+or download model weights.
 """
 from __future__ import annotations
 
@@ -26,11 +26,6 @@ class Decision:
     is_question: bool
     probability: float
 
-    @property
-    def should_answer(self) -> bool:
-        # Fail open on uncertainty: only confidently irrelevant lines are skipped.
-        return self.is_question or self.probability < DEFAULT_THRESHOLD
-
 
 class LayaDecisionModel:
     """Lazy, in-process Laya-MLX adapter."""
@@ -53,50 +48,34 @@ class LayaDecisionModel:
                 try:
                     import laya_mlx
                 except ImportError as exc:
-                    raise RuntimeError("Install the optional decision dependency: uv sync --extra decision") from exc
+                    raise RuntimeError("Install laya-mlx separately after its dependency is approved") from exc
                 self._model = laya_mlx.load(self.model_id)
         return self._model
 
     @staticmethod
     def _true_probability(result: Any) -> float:
-        """Accept the documented Laya result and small version-to-version schema variations."""
-        answer = result
-        if isinstance(answer, dict) and "answers" in answer:
-            answer = answer["answers"]
-        if isinstance(answer, dict) and QUESTION_ID in answer:
-            answer = answer[QUESTION_ID]
-        if isinstance(answer, dict):
-            for key in ("p_true", "probability_true", "true_probability", "probability"):
-                if key in answer:
-                    value = answer[key]
-                    if isinstance(value, dict):
-                        value = value.get("true", value.get("yes"))
-                    if value is not None:
-                        probability = float(value)
-                        if 0 <= probability <= 1:
-                            return probability
-            for key in ("probabilities", "probs", "scores"):
-                values = answer.get(key)
-                if isinstance(values, dict):
-                    for label in ("true", "yes", "YES"):
-                        if label in values:
-                            return float(values[label])
-            if "choice" in answer:
-                choice = str(answer["choice"]).lower()
-                confidence = float(answer.get("confidence", 1.0))
-                return confidence if choice in {"yes", "true"} else 1.0 - confidence
-        raise ValueError("Laya returned no usable yes/no probability")
+        """Read the documented Laya-MLX answers[qid].noul result field."""
+        try:
+            answer = result["answers"][QUESTION_ID]
+            if answer["type"] != "noul":
+                raise ValueError("Laya returned an answer with an unexpected type")
+            probability = float(answer["noul"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Laya returned an invalid noul answer") from exc
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("Laya returned a probability outside [0, 1]")
+        return probability
 
     def predict(self, line: str, before: str = "") -> Decision:
-        state = f"Previous line: {before}\nLast line: {line}" if before else line
-        result = self._load().predict(state, {
-            QUESTION_ID: {"type": "noul", "instructions": QUESTION_INSTRUCTIONS}
-        })
+        state = f"Previous line: {before}\\nLast line: {line}" if before else line
+        result = self._load().predict(
+            state,
+            {QUESTION_ID: {"type": "noul", "instructions": QUESTION_INSTRUCTIONS}},
+        )
         probability = self._true_probability(result)
-        if not 0 <= probability <= 1:
-            raise ValueError("Laya returned a probability outside [0, 1]")
         return Decision(probability >= 0.5, probability)
 
     def should_skip(self, line: str, before: str = "") -> bool:
+        """Skip only when the model confidently predicts that the line is not a question."""
         decision = self.predict(line, before)
-        return not decision.is_question and decision.probability <= (1.0 - self.threshold)
+        return decision.probability <= (1.0 - self.threshold)
