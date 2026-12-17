@@ -30,7 +30,12 @@ class Decision:
 class LayaDecisionModel:
     """Lazy, in-process Laya-MLX adapter."""
 
-    def __init__(self, model_id: str = MODEL_ID, loader=None, threshold: float = DEFAULT_THRESHOLD):
+    def __init__(
+        self,
+        model_id: str = MODEL_ID,
+        loader=None,
+        threshold: float = DEFAULT_THRESHOLD,
+    ):
         if not 0.5 <= threshold < 1.0:
             raise ValueError("decision threshold must be between 0.5 and 1.0")
         self.model_id = model_id
@@ -48,7 +53,9 @@ class LayaDecisionModel:
                 try:
                     import laya_mlx
                 except ImportError as exc:
-                    raise RuntimeError("Install laya-mlx separately after its dependency is approved") from exc
+                    raise RuntimeError(
+                        "Install laya-mlx separately after its dependency is approved"
+                    ) from exc
                 self._model = laya_mlx.load(self.model_id)
         return self._model
 
@@ -67,7 +74,7 @@ class LayaDecisionModel:
         return probability
 
     def predict(self, line: str, before: str = "") -> Decision:
-        state = f"Previous line: {before}\\nLast line: {line}" if before else line
+        state = f"Previous line: {before}\nLast line: {line}" if before else line
         result = self._load().predict(
             state,
             {QUESTION_ID: {"type": "noul", "instructions": QUESTION_INSTRUCTIONS}},
