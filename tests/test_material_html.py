@@ -217,3 +217,44 @@ def test_header_inside_main_or_section_is_kept(tmp_path):
     )
 
     assert load([path])[0].text == "Handbook\nLeave\n25 days a year."
+
+
+def test_a_cell_with_two_paragraphs_stays_one_cell(tmp_path):
+    path = _page(
+        tmp_path,
+        "confluence.html",
+        "<table><tr><th>Plan</th><th>Price</th><th>Seats</th></tr>\n"
+        "<tr><td><p>Pro</p><p>(annual)</p></td><td>49</td><td>10</td></tr></table>",
+    )
+
+    assert load([path])[0].text == "Plan | Price | Seats\nPro (annual) | 49 | 10"
+
+
+def test_a_line_break_or_div_inside_a_cell_stays_in_that_cell(tmp_path):
+    path = _page(
+        tmp_path,
+        "notion.html",
+        "<table><tr><th>Plan</th><th>Price</th><th>Seats</th></tr>"
+        "<tr><td>Pro<br>annual</td><td>49</td><td>10</td></tr>"
+        "<tr><td><div>Team</div><div><ul><li>monthly</li></ul></div></td>"
+        "<th><p>99</p></th><td>25<br/></td></tr></table>"
+        "<p>Prices in EUR.</p><p>Billed per seat.</p>",
+    )
+
+    assert load([path])[0].text == (
+        "Plan | Price | Seats\n"
+        "Pro annual | 49 | 10\n"
+        "Team monthly | 99 | 25\n"
+        "Prices in EUR.\n"
+        "Billed per seat."
+    )
+
+
+def test_an_unclosed_cell_with_blocks_still_ends_at_the_next_cell(tmp_path):
+    path = _page(
+        tmp_path,
+        "unclosed.html",
+        "<table><tr><td><p>Pro</p><p>(annual)</p><td>49<tr><td>Solo<br>monthly<td>9</table>",
+    )
+
+    assert load([path])[0].text == "Pro (annual) | 49\nSolo monthly | 9"

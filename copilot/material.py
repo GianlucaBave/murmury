@@ -626,6 +626,7 @@ class _HTMLText(HTMLParser):
         self.lines: list[str] = []
         self._words: list[str] = []
         self._cells: list[str] | None = None  # the cells of the open table row
+        self._in_cell = False  # inside a <td> or <th>: its blocks share one cell
         self._skipped: list[str] = []  # open tags whose text is dropped
         self._in_title = False
         self._title_done = False  # only the document's first <title> names the page
@@ -644,8 +645,17 @@ class _HTMLText(HTMLParser):
         else:
             self.lines.append(text)
 
+    def _break(self) -> None:
+        """End the line at a block edge. Inside a table cell, a block (a <p>, <div> or <br>) only
+        adds a space, so a cell with two blocks stays one cell and the columns keep their place."""
+        if self._in_cell and not self._pre:
+            self._words.append(" ")
+        else:
+            self._flush()
+
     def _end_row(self) -> None:
         self._flush()
+        self._in_cell = False
         cells, self._cells = self._cells, None
         if cells:
             self.lines.append(" | ".join(cells))
@@ -655,7 +665,7 @@ class _HTMLText(HTMLParser):
             self._in_head = False  # a page whose <head> is never closed still has a body
         if tag in _HTML_SKIPPED or (tag in _HTML_CHROME and not self._sections):
             if tag == "nav" or tag in _HTML_CHROME:  # blocks end the line; an icon or script inside a sentence does not
-                self._flush()
+                self._break()
             self._skipped.append(tag)
         elif self._skipped:
             return
@@ -671,7 +681,7 @@ class _HTMLText(HTMLParser):
         elif tag == "br":
             self._words.append("\n" if self._pre else " ")
             if not self._pre:
-                self._flush()
+                self._break()
         elif tag == "tr":
             if self._cells is not None:  # the previous row was never closed
                 self._end_row()
@@ -679,11 +689,12 @@ class _HTMLText(HTMLParser):
                 self._flush()
             self._cells = []
         elif tag in _HTML_CELLS:
-            self._flush()
+            self._flush()  # also ends a cell that was never closed
             if self._cells is None:  # a cell outside a row still starts its own row
                 self._cells = []
+            self._in_cell = True
         elif tag in _HTML_BLOCKS or tag in _HTML_CHROME or tag in _HTML_SECTIONS:
-            self._flush()
+            self._break()
             if tag == "pre":
                 self._pre += 1
             elif tag in _HTML_SECTIONS:
@@ -710,8 +721,9 @@ class _HTMLText(HTMLParser):
             self._end_row()
         elif tag in _HTML_CELLS:
             self._flush()
+            self._in_cell = False
         elif tag in _HTML_BLOCKS or tag in _HTML_CHROME or tag in _HTML_SECTIONS:
-            self._flush()
+            self._break()
             if tag == "pre" and self._pre:
                 self._pre -= 1
             elif tag in _HTML_SECTIONS and self._sections:
