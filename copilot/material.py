@@ -618,7 +618,10 @@ _HTML_CELLS = {"td", "th"}
 
 class _HTMLText(HTMLParser):
     """Collects the readable text of a page, one line per block. Entities are decoded by the parser
-    (convert_charrefs), and a broken page (unclosed or stray tags) still gives the text it has."""
+    (convert_charrefs), and a broken page (unclosed or stray tags) still gives the text it has.
+
+    Table cells are joined with " | ". `colspan` and `rowspan` are not handled: a spanning cell
+    counts as one cell, so the cells after it sit one column to the left."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -653,11 +656,24 @@ class _HTMLText(HTMLParser):
         else:
             self._flush()
 
-    def _end_row(self) -> None:
-        self._flush()
+    def _end_cell(self) -> None:
+        """Close the open <td> or <th>. An empty cell still takes its place in the row, so the
+        cells after it stay under their own headers."""
+        if not self._in_cell:
+            self._flush()
+            return
         self._in_cell = False
+        count = len(self._cells) if self._cells is not None else 0
+        self._flush()
+        if self._cells is not None and len(self._cells) == count:
+            self._cells.append("")
+
+    def _end_row(self) -> None:
+        self._end_cell()
         cells, self._cells = self._cells, None
-        if cells:
+        while cells and not cells[-1]:  # empty cells at the end move no column
+            cells.pop()
+        if cells:  # a row of only empty cells is skipped
             self.lines.append(" | ".join(cells))
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
@@ -689,7 +705,7 @@ class _HTMLText(HTMLParser):
                 self._flush()
             self._cells = []
         elif tag in _HTML_CELLS:
-            self._flush()  # also ends a cell that was never closed
+            self._end_cell()  # also ends a cell that was never closed
             if self._cells is None:  # a cell outside a row still starts its own row
                 self._cells = []
             self._in_cell = True
@@ -720,8 +736,7 @@ class _HTMLText(HTMLParser):
         elif tag == "tr" or (tag == "table" and self._cells is not None):
             self._end_row()
         elif tag in _HTML_CELLS:
-            self._flush()
-            self._in_cell = False
+            self._end_cell()
         elif tag in _HTML_BLOCKS or tag in _HTML_CHROME or tag in _HTML_SECTIONS:
             self._break()
             if tag == "pre" and self._pre:

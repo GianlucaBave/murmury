@@ -258,3 +258,32 @@ def test_an_unclosed_cell_with_blocks_still_ends_at_the_next_cell(tmp_path):
     )
 
     assert load([path])[0].text == "Pro (annual) | 49\nSolo monthly | 9"
+
+
+def test_an_empty_cell_keeps_its_place_in_the_row(tmp_path):
+    path = _page(
+        tmp_path,
+        "blank.html",
+        "<table><tr><th>Plan</th><th>Price</th><th>Seats</th></tr>"
+        "<tr><td></td><td>49</td><td>10</td></tr>"
+        "<tr><td>Team</td><th> </th><td>25</td></tr>"
+        "<tr><td>Solo</td><td>9</td><td></td></tr></table>",
+    )
+
+    assert load([path])[0].text == (
+        "Plan | Price | Seats\n"
+        " | 49 | 10\n"
+        "Team |  | 25\n"
+        "Solo | 9"
+    )
+
+
+def test_an_empty_unclosed_cell_keeps_its_place_and_an_empty_row_is_skipped(tmp_path):
+    path = _page(
+        tmp_path,
+        "blank-unclosed.html",
+        "<table><tr><td><td>49<td>10<tr><td></td><td><br></td></tr>"
+        "<tr><td><p></p></td><td>Pro</td></tr></table>",
+    )
+
+    assert load([path])[0].text == " | 49 | 10\n | Pro"
