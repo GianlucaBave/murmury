@@ -24,15 +24,23 @@ NAME_ENDS = " ,:!#["  # what may follow a file name in a tag: "plan.pdf, page 12
 def after_name(tag: str, name: str) -> str | None:
     """What a tag says after the file's name ("plan.pdf, page 12" -> "page 12"), or None if the tag does
     not start with that name. The name must end at a separator, so "plan.pdf.evil" is not "plan.pdf"."""
-    if not tag.casefold().startswith(name.casefold()):
+    target = name.casefold()
+    folded = ""
+    cut = 0
+    for ch in tag:
+        if len(folded) >= len(target):
+            break
+        folded += ch.casefold()
+        cut += 1
+    if folded != target:
         return None
-    rest = tag[len(name):]
+    rest = tag[cut:]
     if rest and rest[0] not in NAME_ENDS:
         return None
     return rest.lstrip(NAME_ENDS).strip()
 
 
-PAGE = re.compile(r"\b(?:pages?|pp?\.|pg\.?)\s*(\d+)", re.IGNORECASE)
+PAGE = re.compile(r"\b(?:(?i:pages?|pp?\.|pg\.?|pag\.?|pagin[ae]|seiten?)|S\.)\s*(\d+)")
 
 
 def page_from_tag(text: str) -> int | None:
