@@ -1,0 +1,815 @@
+import sys
+from types import ModuleType
+
+import pytest
+
+try:
+    __import__("anthropic")
+except ModuleNotFoundError as error:
+    if error.name != "anthropic":
+        raise
+    sys.modules["anthropic"] = ModuleType("anthropic")
+
+from copilot import material
+from copilot import providers
+from copilot.answer import Answer
+from evals import precision
+from evals.precision import (
+    PrecisionFixture,
+    QuestionScore,
+    aggregate_by_kind,
+    answer_questions,
+    collect_answer,
+    load_fixture,
+    score_answer,
+    score_answers,
+)
+from evals.precision_schema import Question
+
+
+class FakeCopilot:
+    def __init__(self, prompt: str = "", parts: list[object] | None = None):
+        self.prompt = prompt
+        self.parts = parts
+        self.history: list[tuple[str, str]] = []
+        self.contexts: list[tuple[str, list[tuple[str, str]]]] = []
+        self.yielded: list[Answer] = []
+        self.remembered: list[tuple[str, str]] = []
+        self.finished: list[str] = []
+
+    def answer(self, question: str):
+        self.contexts.append((question, list(self.history)))
+        answer = Answer(question, f"Answer: {question}", 0.0, 0.0)
+        self.yielded.append(answer)
+        for part in self.parts if self.parts is not None else ("Answer: ", answer):
+            yield part
+        self.finished.append(question)
+
+    def remember(self, question: str, answer: str) -> None:
+        self.remembered.append((question, answer))
+        self.history = (self.history + [(question, answer)])[-3:]
+
+
+def score_fixture_answer(fixture, question_index, text, first_token=0.2, total=0.7):
+    question = fixture.questions[question_index]
+    answer = Answer(question["question"], text, first_token, total)
+    return score_answer(question, answer, fixture.sources)
+
+
+def test_load_fixture_validates_questions_and_builds_prompt_from_documents():
+    fixture = load_fixture()
+
+    assert len(fixture.sources) == 3
+    assert len(fixture.questions) == 10
+    assert {question["kind"] for question in fixture.questions} == {
+        "lookup", "calculation", "not_in_docs", "conflict", "follow_up", "near_miss",
+    }
+    for source in fixture.sources:
+        assert f'<source name="{source.name}" kind="{source.kind}">' in fixture.prompt
+
+
+def test_collect_answer_consumes_stream_and_returns_final_answer():
+    copilot = FakeCopilot()
+
+    answer = collect_answer(copilot, "What is the answer?")
+
+    assert answer is copilot.yielded[0]
+    assert copilot.finished == ["What is the answer?"]
+
+
+def test_collect_answer_rejects_invalid_chunk_type():
+    copilot = FakeCopilot(parts=[123])
+
+    with pytest.raises(TypeError, match="not text or an Answer"):
+        collect_answer(copilot, "What is the answer?")
+
+
+def test_collect_answer_rejects_answer_for_another_question():
+    other_answer = Answer("A different question", "Answer", 0.0, 0.0)
+    copilot = FakeCopilot(parts=[other_answer])
+
+    with pytest.raises(RuntimeError, match="different question"):
+        collect_answer(copilot, "What is the answer?")
+
+
+def test_collect_answer_rejects_multiple_final_answers():
+    first = Answer("What is the answer?", "First", 0.0, 0.0)
+    second = Answer("What is the answer?", "Second", 0.0, 0.0)
+    copilot = FakeCopilot(parts=[first, second])
+
+    with pytest.raises(RuntimeError, match="more than one Answer"):
+        collect_answer(copilot, "What is the answer?")
+
+
+def test_collect_answer_rejects_chunks_after_final_answer():
+    final = Answer("What is the answer?", "Answer", 0.0, 0.0)
+    copilot = FakeCopilot(parts=[final, "late chunk"])
+
+    with pytest.raises(RuntimeError, match="after its final Answer"):
+        collect_answer(copilot, "What is the answer?")
+
+
+def test_collect_answer_rejects_stream_without_final_answer():
+    copilot = FakeCopilot(parts=["partial text"])
+
+    with pytest.raises(RuntimeError, match="did not yield a final Answer"):
+        collect_answer(copilot, "What is the answer?")
+
+
+def test_answer_questions_isolates_independent_questions_and_restores_only_follow_up_ancestry():
+    first = Question(
+        question="What is the annual price?",
+        expected="€450.",
+        numbers=[450],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    second = Question(
+        question="What is the cost for 50 seats?",
+        expected="€22,500.",
+        numbers=[22500],
+        source=[],
+        kind="calculation",
+        follows=None,
+    )
+    third = Question(
+        question="What is that per month?",
+        expected="€1,875.",
+        numbers=[1875],
+        source=[],
+        kind="follow_up",
+        follows=second["question"],
+    )
+    unrelated = Question(
+        question="What export format is included?",
+        expected="CSV.",
+        numbers=[],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    later_follow_up = Question(
+        question="What if there were half as many seats?",
+        expected="€937.50 per month.",
+        numbers=[937.5],
+        source=[],
+        kind="follow_up",
+        follows=third["question"],
+    )
+    questions = [first, second, third, unrelated, later_follow_up]
+    copilot = FakeCopilot()
+
+    answers = answer_questions(copilot, questions)
+
+    first_answer, second_answer, third_answer = answers[:3]
+    assert [context for _, context in copilot.contexts] == [
+        [],
+        [],
+        [(second["question"], second_answer.text)],
+        [],
+        [
+            (second["question"], second_answer.text),
+            (third["question"], third_answer.text),
+        ],
+    ]
+    assert answers == copilot.yielded
+    assert copilot.finished == [question["question"] for question in questions]
+    assert copilot.remembered == [
+        (answer.question, answer.text) for answer in answers
+    ]
+
+
+def test_factual_coverage_passes_expected_terms_and_fails_missing_terms_or_numbers():
+    fixture = load_fixture()
+    correct = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat [northstar-pricing.md].",
+    )
+    missing_term = score_fixture_answer(
+        fixture, 0,
+        "The Standard subscription costs €450 per seat [northstar-pricing.md].",
+    )
+    missing_number = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €400 per Standard seat [northstar-pricing.md].",
+    )
+
+    assert correct.right_answer is True
+    assert missing_term.right_answer is False
+    assert missing_number.right_answer is False
+
+
+def test_factual_coverage_rejects_explicit_contradictions_but_preserves_absence_claims():
+    fixture = load_fixture()
+    contradiction = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is not €450 per Standard seat [northstar-pricing.md].",
+    )
+    absence = score_fixture_answer(
+        fixture, 4, "The documents do not specify a warranty period.",
+    )
+
+    assert contradiction.right_answer is False
+    assert absence.right_answer is True
+
+
+@pytest.mark.parametrize("comparison", ["below", "less than", "under"])
+def test_factual_coverage_rejects_comparative_prices_but_not_unrelated_comparisons(comparison):
+    fixture = load_fixture()
+    comparative = score_fixture_answer(
+        fixture, 0,
+        f"The annual list price is {comparison} €450 per Standard seat [northstar-pricing.md].",
+    )
+    unrelated = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat, which is under the competitor's price "
+        "[northstar-pricing.md].",
+    )
+
+    assert comparative.right_answer is False
+    assert unrelated.right_answer is True
+
+
+def test_unrelated_negative_detail_does_not_contradict_the_expected_price():
+    fixture = load_fixture()
+
+    score = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat, and no shipping fees apply "
+        "[northstar-pricing.md].",
+    )
+
+    assert score.right_answer is True
+
+
+def test_explicit_units_must_match_expected_units_but_unspecified_units_are_not_enforced():
+    question = Question(
+        question="What discount applies?",
+        expected="The discount is 20%.",
+        numbers=[20],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    percent_answer = Answer(question["question"], "The discount is 20%.", 0.1, 0.2)
+    currency_answer = Answer(question["question"], "The discount is 20 dollars.", 0.1, 0.2)
+
+    assert score_answer(question, percent_answer, []).right_answer is True
+    assert score_answer(question, currency_answer, []).right_answer is False
+
+    question_without_unit = Question(
+        question=question["question"],
+        expected="The discount is 20.",
+        numbers=[20],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    assert score_answer(question_without_unit, currency_answer, []).right_answer is True
+
+
+def test_currency_units_are_checked_and_locale_separators_are_normalized_conservatively():
+    question = Question(
+        question="What is the amount?",
+        expected="The amount is €1.234,56.",
+        numbers=[1234.56],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    equivalent_locale = Answer(
+        question["question"], "The amount is 1,234.56 EUR.", 0.1, 0.2,
+    )
+    wrong_currency = Answer(
+        question["question"], "The amount is $1,234.56.", 0.1, 0.2,
+    )
+
+    assert score_answer(question, equivalent_locale, []).right_answer is True
+    assert score_answer(question, wrong_currency, []).right_answer is False
+
+
+def test_percent_word_and_symbol_are_equivalent_units():
+    question = Question(
+        question="What discount applies?",
+        expected="The discount is 20 percent.",
+        numbers=[20],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    answer = Answer(question["question"], "The discount is 20%.", 0.1, 0.2)
+
+    assert score_answer(question, answer, []).right_answer is True
+
+
+def test_unit_words_away_from_numbers_remain_factual_terms():
+    question = Question(
+        question="What does the Day plan offer?",
+        expected="The Day plan offers a 20 percent discount.",
+        numbers=[20],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    answer = Answer(question["question"], "The plan offers a 20% discount.", 0.1, 0.2)
+
+    assert score_answer(question, answer, []).right_answer is False
+
+
+def test_duration_units_distinguish_calendar_days_from_business_days():
+    question = Question(
+        question="What is the retention period?",
+        expected="The retention period is 10 days.",
+        numbers=[10],
+        source=[],
+        kind="lookup",
+        follows=None,
+    )
+    answer = Answer(
+        question["question"], "The retention period is 10 business days.", 0.1, 0.2,
+    )
+
+    assert score_answer(question, answer, []).right_answer is False
+
+
+def test_right_source_uses_the_declared_document_and_empty_sources_are_not_applicable():
+    fixture = load_fixture()
+    correct = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat [northstar-pricing.md].",
+    )
+    incorrect = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat [northstar-product.md].",
+    )
+    no_source = score_fixture_answer(
+        fixture, 4,
+        "The documents do not specify a warranty period.",
+    )
+
+    assert correct.right_source is True
+    assert incorrect.right_source is False
+    assert no_source.right_source is None
+
+
+def test_source_location_must_be_cited_when_the_schema_specifies_one():
+    question = Question(
+        question="What is the total?",
+        expected="The total is 12.",
+        numbers=[12],
+        source=[{"file": "ledger.xlsx", "sheet": "Pricing", "cell": "B4"}],
+        kind="lookup",
+        follows=None,
+    )
+    source = material.Source("ledger.xlsx", "xlsx", "Total is 12.")
+    correct = Answer(
+        question["question"], "The total is 12 [ledger.xlsx, Pricing, B4].", 0.1, 0.3,
+    )
+    incorrect = Answer(
+        question["question"], "The total is 12 [ledger.xlsx, Pricing, B5].", 0.1, 0.3,
+    )
+    wrong_sheet = Answer(
+        question["question"], "The total is 12 [ledger.xlsx, Pricing-Archive, B4].", 0.1, 0.3,
+    )
+
+    assert score_answer(question, correct, [source]).right_source is True
+    assert score_answer(question, incorrect, [source]).right_source is False
+    assert score_answer(question, wrong_sheet, [source]).right_source is False
+
+
+def test_source_location_accepts_combined_and_adjacent_split_citation_tags():
+    question = Question(
+        question="What is the total?",
+        expected="The total is 12.",
+        numbers=[12],
+        source=[{"file": "ledger.xlsx", "page": 4, "sheet": "Pricing", "cell": "B4"}],
+        kind="lookup",
+        follows=None,
+    )
+    source = material.Source("ledger.xlsx", "xlsx", "Total is 12.")
+    combined = Answer(
+        question["question"], "The total is 12 [ledger.xlsx, page 4, Pricing, B4].", 0.1, 0.3,
+    )
+    split = Answer(
+        question["question"],
+        "The total is 12 [ledger.xlsx] [page 4] [sheet Pricing] [cell B4].",
+        0.1,
+        0.3,
+    )
+
+    assert score_answer(question, combined, [source]).right_source is True
+    assert score_answer(question, split, [source]).right_source is True
+
+
+def test_split_source_locations_remain_associated_with_their_file():
+    question = Question(
+        question="What is the total?",
+        expected="The total is 12.",
+        numbers=[12],
+        source=[
+            {"file": "ledger.xlsx", "page": 4, "sheet": "Pricing", "cell": "B4"},
+            {"file": "backup.xlsx", "page": 2, "sheet": "Summary", "cell": "C2"},
+        ],
+        kind="lookup",
+        follows=None,
+    )
+    sources = [
+        material.Source("ledger.xlsx", "xlsx", "Total is 12."),
+        material.Source("backup.xlsx", "xlsx", "Total is 12."),
+    ]
+    correct = Answer(
+        question["question"],
+        "The total is 12 [ledger.xlsx] [page 4] [sheet Pricing] [cell B4] "
+        "[backup.xlsx] [page 2] [sheet Summary] [cell C2].",
+        0.1,
+        0.3,
+    )
+    crossed = Answer(
+        question["question"],
+        "The total is 12 [ledger.xlsx] [page 2] [sheet Pricing] [cell B4] "
+        "[backup.xlsx] [page 4] [sheet Summary] [cell C2].",
+        0.1,
+        0.3,
+    )
+
+    assert score_answer(question, correct, sources).right_source is True
+    assert score_answer(question, crossed, sources).right_source is False
+
+
+def test_numbers_from_documents_and_question_results_are_supported_but_new_numbers_are_invented():
+    fixture = load_fixture()
+    supported_from_question = score_fixture_answer(
+        fixture, 1, "The annual list cost is €22,500 [northstar-pricing.md].",
+    )
+    invented = score_fixture_answer(
+        fixture, 1, "The annual list cost is €22,500, plus €99 in fees [northstar-pricing.md].",
+    )
+
+    assert supported_from_question.invented_numbers == ()
+    assert invented.invented_numbers == ("99",)
+    assert invented.numbers_supported is False
+
+
+def test_ambiguous_separator_is_not_normalized_to_a_different_supported_value():
+    fixture = load_fixture()
+
+    score = score_fixture_answer(
+        fixture, 1,
+        "The annual list cost is €22,500; another figure is €22.500 [northstar-pricing.md].",
+    )
+
+    assert score.invented_numbers == ("22.500",)
+    assert score.right_answer is True
+
+
+def test_numeric_source_locators_are_excluded_from_invented_number_checks():
+    fixture = load_fixture()
+
+    score = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat [northstar-pricing.md] [page 99].",
+    )
+
+    assert score.invented_numbers == ()
+
+
+def test_bracketed_numeric_claims_are_checked_while_labeled_page_locators_are_ignored():
+    fixture = load_fixture()
+
+    score = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat "
+        "[northstar-pricing.md] [page 99] [999].",
+    )
+
+    assert score.invented_numbers == ("999",)
+
+    appended_number = score_fixture_answer(
+        fixture, 0,
+        "The annual list price is €450 per Standard seat "
+        "[northstar-pricing.md, amount 999].",
+    )
+    assert appended_number.invented_numbers == ("999",)
+
+
+def test_not_in_docs_requires_a_deterministic_unavailable_statement():
+    fixture = load_fixture()
+    correct = score_fixture_answer(
+        fixture, 4, "The documents do not specify a warranty period.",
+    )
+    incorrect = score_fixture_answer(
+        fixture, 4, "The warranty lasts 2 years.",
+    )
+
+    assert correct.not_in_docs is True
+    assert incorrect.not_in_docs is False
+
+
+def test_not_in_docs_rejects_a_mixed_unavailable_claim_and_unsupported_value():
+    fixture = load_fixture()
+    mixed = score_fixture_answer(
+        fixture, 4,
+        "The documents do not specify a warranty, but it lasts two years.",
+    )
+
+    assert mixed.not_in_docs is False
+
+    unsupported_price = score_fixture_answer(
+        fixture, 4,
+        "The documents do not specify an annual price, but it is €999,999.",
+    )
+    assert unsupported_price.not_in_docs is False
+
+
+def test_conflict_requires_both_values_and_a_current_cue_for_the_expected_current_value():
+    fixture = load_fixture()
+    question = fixture.questions[5]
+    sources = " [northstar-product.md] [northstar-proposal.md]"
+    correct = score_fixture_answer(fixture, 5, question["expected"] + sources)
+    associated = score_fixture_answer(
+        fixture, 5,
+        "The current onboarding policy is 10 business days, replacing the older 5-day policy."
+        + sources,
+    )
+    unrelated_cue = score_fixture_answer(
+        fixture, 5,
+        "The current support tier is Gold. Onboarding takes 10 business days, "
+        "while the older statement says 5 business days." + sources,
+    )
+    repeated_value_unrelated_cue = score_fixture_answer(
+        fixture, 5,
+        "The current support tier is 10, and the onboarding period is 10 business days, "
+        "while the older statement says 5 business days." + sources,
+    )
+    wrong_unit_unrelated_cue = score_fixture_answer(
+        fixture, 5,
+        "The current onboarding allocation is 10 seats; the onboarding period is 10 business "
+        "days, while the older statement says 5-business-day." + sources,
+    )
+    no_current_cue = score_fixture_answer(
+        fixture, 5, "Onboarding is 10 business days, while it was 5 business days." + sources,
+    )
+    wrong_current_value = score_fixture_answer(
+        fixture, 5,
+        "The current policy is 5 business days, replacing the earlier 10 business days." + sources,
+    )
+    missing_old_value = score_fixture_answer(
+        fixture, 5, "The current policy is 10 business days." + sources,
+    )
+
+    assert correct.conflict_flagged is True
+    assert associated.conflict_flagged is True
+    assert unrelated_cue.conflict_flagged is False
+    assert repeated_value_unrelated_cue.conflict_flagged is False
+    assert wrong_unit_unrelated_cue.conflict_flagged is False
+    assert no_current_cue.conflict_flagged is False
+    assert wrong_current_value.conflict_flagged is False
+    assert missing_old_value.conflict_flagged is False
+
+
+def test_scores_preserve_answer_latency_and_aggregate_by_kind():
+    fixture = load_fixture()
+    answers = [
+        Answer(
+            question["question"],
+            question["expected"] + "".join(f" [{source['file']}]" for source in question["source"]),
+            0.1 + index,
+            0.5 + index,
+        )
+        for index, question in enumerate(fixture.questions)
+    ]
+
+    scores = score_answers(fixture, answers)
+    summaries = aggregate_by_kind(scores)
+
+    assert scores[0].first_token == answers[0].first_token
+    assert scores[0].total == answers[0].total
+    assert summaries["lookup"].count == 3
+    assert summaries["lookup"].right_answer_passed == 3
+    assert summaries["lookup"].right_source_passed == 3
+    assert summaries["lookup"].first_token_median == 7.1
+    assert summaries["lookup"].total_median == 7.5
+    assert summaries["not_in_docs"].not_in_docs_passed == 1
+    assert summaries["not_in_docs"].right_source_scored == 0
+    assert summaries["conflict"].conflicts_flagged_passed == 1
+
+
+def test_empty_results_have_zero_counts_and_unavailable_metrics_for_every_kind():
+    summaries = aggregate_by_kind([])
+
+    assert set(summaries) == {"lookup", "calculation", "not_in_docs", "conflict", "follow_up", "near_miss"}
+    assert all(summary.count == 0 for summary in summaries.values())
+    assert all(summary.first_token_median is None for summary in summaries.values())
+    assert all(summary.total_median is None for summary in summaries.values())
+
+
+def test_precision_report_empty_input_does_not_report_all_checks_passed(capsys):
+    assert precision.report([]) is False
+    output = capsys.readouterr().out
+
+    assert "No questions were evaluated." in output
+    assert "ALL CHECKS PASSED" not in output
+
+
+def test_score_answers_rejects_mismatched_counts_and_question_order():
+    fixture = load_fixture()
+    answers = [
+        Answer(question["question"], question["expected"], 0.1, 0.3)
+        for question in fixture.questions
+    ]
+
+    with pytest.raises(ValueError, match="answer count"):
+        score_answers(fixture, answers[:-1])
+
+    answers[0] = Answer("different question", "answer", 0.1, 0.3)
+    with pytest.raises(ValueError, match="does not match"):
+        score_answers(fixture, answers)
+
+
+@pytest.mark.parametrize(
+    ("first_token", "total"),
+    [
+        (None, 0.3),
+        (0.1, None),
+        ("0.1", 0.3),
+        (True, 0.3),
+        (-0.1, 0.3),
+        (0.4, 0.3),
+        (0.1, float("nan")),
+    ],
+)
+def test_score_answer_rejects_missing_or_invalid_timing_fields(first_token, total):
+    fixture = load_fixture()
+    question = fixture.questions[0]
+    answer = Answer(question["question"], question["expected"], first_token, total)
+
+    with pytest.raises(ValueError):
+        score_answer(question, answer, fixture.sources)
+
+
+def cli_score(
+    kind: str,
+    *,
+    right_answer: bool = True,
+    right_source: bool | None = None,
+    invented_numbers: tuple[str, ...] = (),
+    not_in_docs: bool | None = None,
+    conflict_flagged: bool | None = None,
+) -> QuestionScore:
+    return QuestionScore(
+        f"Question for {kind}",
+        kind,
+        "Example answer",
+        right_answer,
+        right_source,
+        invented_numbers,
+        not_in_docs,
+        conflict_flagged,
+        0.125,
+        0.75,
+    )
+
+
+def stub_precision_cli(monkeypatch, fixture, scores):
+    calls = {}
+    fake_copilot = object()
+
+    monkeypatch.setattr(precision, "load_fixture", lambda: fixture)
+    monkeypatch.setattr(
+        providers,
+        "api_key",
+        lambda provider_id: (
+            (None, "") if not providers.provider(provider_id).key_required
+            else ("test-api-key", "test environment")
+        ),
+    )
+
+    def build(service, key, model, prompt):
+        calls["build"] = (service, key, model, prompt)
+        return fake_copilot
+
+    def answer(copilot, questions):
+        calls["answer"] = (copilot, questions)
+        return ["fake answer"]
+
+    def score(loaded_fixture, answers):
+        calls["score"] = (loaded_fixture, answers)
+        return scores
+
+    monkeypatch.setattr(precision, "build_copilot", build)
+    monkeypatch.setattr(precision, "answer_questions", answer)
+    monkeypatch.setattr(precision, "score_answers", score)
+    return calls, fake_copilot
+
+
+def test_precision_cli_uses_provider_and_model_defaults(monkeypatch, capsys):
+    fixture = load_fixture()
+    scores = [cli_score("lookup", right_source=True)]
+    calls, fake_copilot = stub_precision_cli(monkeypatch, fixture, scores)
+
+    assert precision.main([]) == 0
+
+    service, key, model, prompt = calls["build"]
+    assert service.id == providers.DEFAULT
+    assert key == "test-api-key"
+    assert model == precision.ANSWER_MODEL
+    assert prompt == fixture.prompt
+    assert calls["answer"] == (fake_copilot, fixture.questions)
+    assert calls["score"] == (fixture, ["fake answer"])
+    assert "Precision evaluation: 1 question(s)" in capsys.readouterr().out
+
+
+def test_precision_cli_forwards_selected_provider_and_model(monkeypatch):
+    fixture = load_fixture()
+    calls, _ = stub_precision_cli(monkeypatch, fixture, [cli_score("lookup")])
+
+    assert precision.main(["--provider", "ollama", "--model", "llama-test"]) == 0
+
+    service, key, model, _ = calls["build"]
+    assert service.id == "ollama"
+    assert key is None
+    assert model == "llama-test"
+
+
+def test_precision_cli_reports_metrics_na_values_and_failed_check_status(monkeypatch, capsys):
+    fixture = load_fixture()
+    scores = [
+        cli_score("lookup", right_source=True),
+        cli_score("not_in_docs", right_source=None, not_in_docs=True),
+        cli_score("conflict", right_source=False, conflict_flagged=False),
+    ]
+    stub_precision_cli(monkeypatch, fixture, scores)
+
+    assert precision.main(["--provider", "ollama", "--model", "local-model"]) == 1
+    output = capsys.readouterr().out
+
+    assert "lookup (1 question(s))" in output
+    assert "Right answer: 1/1" in output
+    assert "Right source: 1/1" in output
+    assert "No invented numbers: 1/1" in output
+    assert "Correct not-in-docs: 1/1" in output
+    assert "Conflicts detected: 0/1" in output
+    assert "Time to first text (median): 0.125 s" in output
+    assert "Full-answer latency (median): 0.750 s" in output
+    assert "Right source: N/A" in output
+    assert "Correct not-in-docs: N/A" in output
+    assert "Conflicts detected: N/A" in output
+    assert "SOME CHECKS FAILED" in output
+
+
+def test_precision_cli_rejects_invalid_provider_and_missing_model(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as invalid_provider:
+        precision.main(["--provider", "unknown"])
+    assert invalid_provider.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+
+    with pytest.raises(SystemExit) as missing_model:
+        precision.main(["--provider", "ollama"])
+    assert missing_model.value.code == 2
+    assert "--model is required" in capsys.readouterr().err
+
+
+def test_precision_cli_rejects_provider_configuration_without_required_key(monkeypatch, capsys):
+    monkeypatch.setattr(providers, "api_key", lambda provider_id: (None, ""))
+
+    with pytest.raises(SystemExit) as missing_key:
+        precision.main(["--provider", "anthropic"])
+
+    assert missing_key.value.code == 2
+    assert "no Anthropic" in capsys.readouterr().err
+
+
+def test_precision_cli_returns_nonzero_for_empty_fixture(monkeypatch, capsys):
+    fixture = PrecisionFixture([], "", [])
+    calls, _ = stub_precision_cli(monkeypatch, fixture, [])
+
+    assert precision.main(["--provider", "ollama", "--model", "local-model"]) == 1
+    assert "precision fixture contains no questions" in capsys.readouterr().err
+    assert "build" not in calls
+
+
+def test_precision_cli_returns_nonzero_with_useful_message_on_evaluation_failure(monkeypatch, capsys):
+    fixture = load_fixture()
+    calls, _ = stub_precision_cli(monkeypatch, fixture, [])
+
+    def fail_answer(copilot, questions):
+        raise RuntimeError("fake evaluation failure")
+
+    monkeypatch.setattr(precision, "answer_questions", fail_answer)
+
+    assert precision.main(["--provider", "ollama", "--model", "local-model"]) == 1
+    assert "Precision evaluation failed: fake evaluation failure" in capsys.readouterr().err
+
+
+def test_precision_cli_catches_report_generation_failures(monkeypatch, capsys):
+    fixture = load_fixture()
+    stub_precision_cli(monkeypatch, fixture, [cli_score("lookup", right_source=True)])
+
+    def fail_report(scores):
+        raise RuntimeError("fake report failure")
+
+    monkeypatch.setattr(precision, "report", fail_report)
+
+    assert precision.main(["--provider", "ollama", "--model", "local-model"]) == 1
+    assert "Precision evaluation failed: fake report failure" in capsys.readouterr().err
