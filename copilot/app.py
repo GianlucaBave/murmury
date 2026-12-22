@@ -754,7 +754,7 @@ def run_answer(copilot: PreparedCopilot, bridge: Bridge, card: int, line: str, b
 def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) -> None:
     bridge.status.emit("Loading documents…")
     sources = material.load([Path(p) for p in args.docs])
-    from .connectors import mcp
+    from .connectors import mcp, sqlite  # noqa: F401  (importing registers the SQLite connector)
     if mcp.register_configured():
         bridge.status.emit("Reading your MCP servers…")
     sources.extend(connectors.load_all())

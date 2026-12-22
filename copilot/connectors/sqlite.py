@@ -8,9 +8,8 @@ memory, like documents today: nothing is written to disk, and no path or query g
 from __future__ import annotations
 
 import sqlite3
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Mapping
-from urllib.parse import quote
 
 from ..material import Source
 from . import ConfigField, register
@@ -23,16 +22,23 @@ def _cell(value: object) -> str:
         return "NULL"
     if isinstance(value, bytes):
         return f"<blob {len(value)} bytes>"
-    if isinstance(value, float):
-        # Keep the value intact (1200.5 must not become "1,200"): group the
-        # integer part, keep up to 4 decimals, drop trailing zeros.
-        text = f"{value:,.4f}"
-        if "." in text:
-            text = text.rstrip("0").rstrip(".")
-        return "0" if text in ("-0", "") else text
+    if isinstance(value, (int, float)):
+        # Never change a number: quote it exactly as stored, with no
+        # grouping or rounding (0.123456 stays 0.123456, and 1200.5 is
+        # never written 1,200.5, which some readers take for 1.2).
+        return str(value)
     # One row per line, " | " between cells: keep cell text from forging
     # extra rows or columns.
     return str(value).replace("\r", " ").replace("\n", " ").replace("|", "/")
+
+
+def _readonly_uri(path: PurePath) -> str:
+    """The read-only SQLite URI for an absolute path, Windows or POSIX.
+
+    ``as_uri()`` gives ``file:///C:/...`` for a Windows path and
+    percent-encodes spaces and ``#`` in the file name on both systems.
+    """
+    return f"{path.as_uri()}?mode=ro"
 
 
 def _column(name: str) -> str:
@@ -59,7 +65,7 @@ class SqliteConnector:
         if not path.is_file():
             return [Source(label, "connector", "", warning=f"database file not found: {path.name}")]
         try:
-            connection = sqlite3.connect(f"file:{quote(str(path))}?mode=ro", uri=True, timeout=5)
+            connection = sqlite3.connect(_readonly_uri(path.resolve()), uri=True, timeout=5)
             # A runaway query (e.g. an accidental cross join) must not hang
             # the call: abort it after a bounded number of VM steps.
             steps = [0]

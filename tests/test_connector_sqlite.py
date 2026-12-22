@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import PureWindowsPath
 
-from copilot.connectors.sqlite import ROW_LIMIT, SqliteConnector
+from copilot.connectors import registered
+from copilot.connectors.sqlite import ROW_LIMIT, SqliteConnector, _readonly_uri
 
 
 def _db(tmp_path):
@@ -29,7 +31,7 @@ def test_query_result_becomes_a_table(tmp_path):
     assert source.warning is None
     assert source.text.splitlines() == [
         "item | price | stock | note",
-        "gadget | 1,200 | 0 | sold out",
+        "gadget | 1200.0 | 0 | sold out",
         "widget | 9.5 | 12 | NULL",
     ]
 
@@ -62,16 +64,17 @@ def test_floats_keep_their_value_and_cells_stay_one_line(tmp_path):
     connection.execute("create table money (label text, amount real)")
     connection.executemany(
         "insert into money values (?, ?)",
-        [("rent | due\nsoon", 1200.5), ("fee", 1234567.89), ("zero", -0.0)],
+        [("rent | due\nsoon", 1200.5), ("fee", 1234567.89), ("zero", -0.0), ("rate", 0.123456)],
     )
     connection.commit()
     connection.close()
     source = _fetch(path, "select label, amount from money order by amount")
     assert source.text.splitlines() == [
         "label | amount",
-        "zero | 0",
-        "rent / due soon | 1,200.5",
-        "fee | 1,234,567.89",
+        "zero | 0.0",  # SQLite stores -0.0 as 0.0
+        "rate | 0.123456",
+        "rent / due soon | 1200.5",
+        "fee | 1234567.89",
     ]
 
 
@@ -85,3 +88,12 @@ def test_bad_query_and_missing_file_warn_instead_of_crashing(tmp_path):
     assert bad.text == "" and "query failed" in bad.warning
     missing = _fetch(tmp_path / "gone.db", "select 1")
     assert missing.text == "" and "not found" in missing.warning
+
+
+def test_readonly_uri_for_a_windows_path():
+    uri = _readonly_uri(PureWindowsPath(r"C:\data\my shop.db"))
+    assert uri == "file:///C:/data/my%20shop.db?mode=ro"
+
+
+def test_connector_registers_itself_on_import():
+    assert "sqlite" in [connector.id for connector in registered()]
