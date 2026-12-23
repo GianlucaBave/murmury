@@ -11,8 +11,8 @@ styles, inline SVG or the site's navigation, header and footer.
 """
 
 from __future__ import annotations
-
 import csv
+from datetime import datetime, timezone
 import html
 import posixpath
 import re
@@ -955,6 +955,212 @@ def _srt(path: Path) -> str:
     return _parse_transcript_blocks(_text(path), srt=True)
 
 
+def _ics_unescape(value: str) -> str:
+    """Unescape iCalendar text values."""
+    return (
+        value.replace("\\n", "\n")
+        .replace("\\N", "\n")
+        .replace("\\,", ",")
+        .replace("\\;", ";")
+        .replace("\\\\", "\\")
+    )
+
+
+def _ics_datetime(value: str, params: dict[str, str]):
+    """Parse an iCalendar date or date-time without failing on unknown zones."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    if len(value) == 8:
+        parsed = datetime.strptime(value, "%Y%m%d")
+        return parsed, parsed.strftime("%Y-%m-%d (all day)")
+
+    if value.endswith("Z"):
+        parsed = datetime.strptime(value, "%Y%m%dT%H%M%SZ")
+        parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed, parsed.strftime("%Y-%m-%d %H:%M UTC")
+
+    parsed = datetime.strptime(value, "%Y%m%dT%H%M%S")
+    tzid = params.get("TZID")
+
+    if tzid:
+        try:
+            parsed = parsed.replace(tzinfo=ZoneInfo(tzid))
+            return parsed, parsed.strftime("%Y-%m-%d %H:%M %Z")
+        except ZoneInfoNotFoundError:
+            return parsed, f"{parsed:%Y-%m-%d %H:%M} ({tzid}; timezone unknown)"
+
+    return parsed, parsed.strftime("%Y-%m-%d %H:%M")
+
+
+def _ics_recurrence(value: str) -> str:
+    """Turn common RRULE values into readable recurrence descriptions."""
+    rules = {}
+
+    for part in value.split(";"):
+        if "=" in part:
+            key, item = part.split("=", 1)
+            rules[key.upper()] = item.upper()
+
+    frequency = rules.get("FREQ", "")
+    interval = int(rules.get("INTERVAL", "1"))
+
+    names = {
+        "DAILY": "day",
+        "WEEKLY": "week",
+        "MONTHLY": "month",
+        "YEARLY": "year",
+    }
+
+    if frequency not in names:
+        return f"Repeats (RRULE: {value})"
+
+    unit = names[frequency]
+
+    if interval == 1:
+        description = f"Every {unit}"
+    else:
+        description = f"Every {interval} {unit}s"
+
+    weekdays = {
+        "MO": "Monday",
+        "TU": "Tuesday",
+        "WE": "Wednesday",
+        "TH": "Thursday",
+        "FR": "Friday",
+        "SA": "Saturday",
+        "SU": "Sunday",
+    }
+
+    if "BYDAY" in rules:
+        days = [
+            weekdays.get(day[-2:], day)
+            for day in rules["BYDAY"].split(",")
+        ]
+        description += ": " + ", ".join(days)
+
+    return description
+
+
+def _ics(path: Path) -> str:
+    """Load an iCalendar file into readable event blocks."""
+
+    raw = _text(path)
+    lines = _unfold_icalendar_lines(raw)
+
+
+    if (
+        not lines
+        or lines[0] != "BEGIN:VCALENDAR"
+        or lines[-1] != "END:VCALENDAR"
+    ):
+        raise ValueError("not a valid iCalendar file")
+
+    events = []
+    current_event = None
+
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            if current_event is not None:
+                raise ValueError("nested calendar event")
+            current_event = []
+
+        elif line == "END:VEVENT":
+            if current_event is None:
+                raise ValueError("unexpected END:VEVENT")
+            events.append(current_event)
+            current_event = None
+
+        elif current_event is not None:
+            current_event.append(_parse_icalendar_property(line))
+
+    if current_event is not None:
+        raise ValueError("unterminated calendar event")
+
+    if not events:
+        return ""
+
+    parsed_events = []
+
+    for properties in events:
+        fields = {}
+        attendees = []
+
+        for name, params, value in properties:
+            value = _ics_unescape(value)
+
+            if name == "ATTENDEE":
+                email = value.removeprefix("mailto:")
+                attendee_name = params.get("CN", email)
+                status = params.get("PARTSTAT", "NEEDS-ACTION")
+                attendees.append(
+                    f"{attendee_name} <{email}> — {status.replace('-', ' ').lower()}"
+                )
+            elif name == "ORGANIZER":
+                email = value.removeprefix("mailto:")
+                fields["organizer"] = params.get("CN", email)
+                fields["organizer_email"] = email
+            else:
+                fields[name] = (value, params)
+
+        summary = fields.get("SUMMARY", ("Untitled event",))[0]
+        status = fields.get("STATUS", ("",))[0].upper()
+
+        start_text = "Not specified"
+        start_sort = datetime.max.replace(tzinfo=timezone.utc)
+
+        if "DTSTART" in fields:
+            value, params = fields["DTSTART"]
+            start_dt, start_text = _ics_datetime(value, params)
+            start_sort = start_dt
+
+            if start_sort.tzinfo is None:
+                start_sort = start_sort.astimezone()
+
+            start_sort = start_sort.astimezone(timezone.utc)
+
+        end_text = None
+        if "DTEND" in fields:
+            value, params = fields["DTEND"]
+            _, end_text = _ics_datetime(value, params)
+
+        output = [f"Event: {summary}", f"Starts: {start_text}"]
+
+        if end_text:
+            output.append(f"Ends: {end_text}")
+
+        if "organizer" in fields:
+            output.append(
+                f"Organizer: {fields['organizer']} "
+                f"<{fields['organizer_email']}>"
+            )
+
+        if attendees:
+            output.append("Attendees:")
+            output.extend(f"- {attendee}" for attendee in attendees)
+
+        if "LOCATION" in fields:
+            output.append(f"Location: {fields['LOCATION'][0]}")
+
+        if "URL" in fields:
+            output.append(f"Meeting link: {fields['URL'][0]}")
+
+        if "DESCRIPTION" in fields:
+            output.append(f"Description:\n{fields['DESCRIPTION'][0]}")
+
+        if "RRULE" in fields:
+            output.append(
+                f"Repeats: {_ics_recurrence(fields['RRULE'][0])}"
+            )
+
+        if status == "CANCELLED":
+            output.append("Status: CANCELLED")
+
+        parsed_events.append((start_sort, "\n".join(output)))
+
+    parsed_events.sort(key=lambda event: event[0])
+
+    return "\n\n".join(event[1] for event in parsed_events)
+
 def load(paths: list[Path]) -> list[Source]:
     sources = []
     for path in paths:
@@ -975,6 +1181,8 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "ods"
         elif suffix == ".rtf":
             kind = "rtf"
+        elif suffix == ".ics":
+            kind = "icalendar"
         elif suffix in (".vtt", ".srt"):
             kind = "transcript"
         elif suffix in (".html", ".htm"):
@@ -1004,6 +1212,9 @@ def load(paths: list[Path]) -> list[Source]:
                 warning = None
             elif kind == "rtf":
                 text = _rtf(path)
+                warning = None
+            elif kind == "icalendar":
+                text = _ics(path)
                 warning = None
             elif kind == "transcript":
                 text = _vtt(path) if suffix == ".vtt" else _srt(path)
@@ -1036,6 +1247,7 @@ MIME_TO_SUFFIX: dict[str, str] = {
     "text/csv": ".csv",
     "application/csv": ".csv",
     "text/tab-separated-values": ".tsv",
+    "text/calendar": ".ics",
 }
 
 
@@ -1071,3 +1283,90 @@ def as_prompt(sources: list[Source]) -> str:
     The name is escaped, so a file called 'Offer "final".pdf' or 'R&D <draft>.md' still gives a valid tag."""
     return "\n\n".join(f'<source name="{html.escape(s.name, quote=True)}" kind="{s.kind}">\n{s.text}\n</source>'
                          for s in sources)
+
+
+
+def _parse_icalendar_property(line: str) -> tuple[str, dict[str, str], str]:
+    """Parse an iCalendar property, respecting quoted parameter values."""
+    in_quotes = False
+    colon_index = -1
+
+    # Find the first colon outside quoted parameter values.
+    for index, char in enumerate(line):
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char == ":" and not in_quotes:
+            colon_index = index
+            break
+
+    if colon_index == -1 or in_quotes:
+        raise ValueError("invalid iCalendar property")
+
+    header = line[:colon_index].strip()
+    value = line[colon_index + 1:]
+
+    # Split the header on semicolons outside quoted values.
+    parts = []
+    current = []
+    in_quotes = False
+
+    for char in header:
+        if char == '"':
+            in_quotes = not in_quotes
+
+        if char == ";" and not in_quotes:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+
+    if in_quotes:
+        raise ValueError("unclosed quoted parameter")
+
+    parts.append("".join(current))
+
+    property_name = parts[0].strip().upper()
+
+    if not property_name:
+        raise ValueError("missing property name")
+
+    params = {}
+
+    for part in parts[1:]:
+        if "=" not in part:
+            raise ValueError("invalid property parameter")
+
+        key, parameter_value = part.split("=", 1)
+        key = key.strip().upper()
+        parameter_value = parameter_value.strip()
+
+        if not key:
+            raise ValueError("empty parameter name")
+
+        if (
+            len(parameter_value) >= 2
+            and parameter_value.startswith('"')
+            and parameter_value.endswith('"')
+        ):
+            parameter_value = parameter_value[1:-1]
+
+        params[key] = parameter_value
+
+    return property_name, params, value
+
+
+def _unfold_icalendar_lines(text: str) -> list[str]:
+    """Unfold iCalendar continuation lines."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    unfolded = []
+
+    for line in normalized.split("\n"):
+        if line.startswith((" ", "\t")):
+            if unfolded:
+                unfolded[-1] += line[1:]
+            else:
+                raise ValueError("calendar starts with a continuation line")
+        elif line:
+            unfolded.append(line)
+
+    return unfolded
