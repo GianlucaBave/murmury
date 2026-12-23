@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 from types import ModuleType
 
 import pytest
@@ -25,6 +26,8 @@ from evals.precision import (
     score_answers,
 )
 from evals.precision_schema import Question
+
+PRECISION_STUB_DIR = Path(__file__).parent / "fixtures" / "precision_stub"
 
 
 class FakeCopilot:
@@ -57,7 +60,7 @@ def score_fixture_answer(fixture, question_index, text, first_token=0.2, total=0
 
 
 def test_load_fixture_validates_questions_and_builds_prompt_from_documents():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     assert len(fixture.sources) == 3
     assert len(fixture.questions) == 10
@@ -66,6 +69,7 @@ def test_load_fixture_validates_questions_and_builds_prompt_from_documents():
     }
     for source in fixture.sources:
         assert f'<source name="{source.name}" kind="{source.kind}">' in fixture.prompt
+    assert precision.FIXTURE_DIR == Path(precision.__file__).parent / "fixtures" / "precision"
 
 
 def test_collect_answer_consumes_stream_and_returns_final_answer():
@@ -181,7 +185,7 @@ def test_answer_questions_isolates_independent_questions_and_restores_only_follo
 
 
 def test_factual_coverage_passes_expected_terms_and_fails_missing_terms_or_numbers():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     correct = score_fixture_answer(
         fixture, 0,
         "The annual list price is €450 per Standard seat [northstar-pricing.md].",
@@ -201,7 +205,7 @@ def test_factual_coverage_passes_expected_terms_and_fails_missing_terms_or_numbe
 
 
 def test_factual_coverage_rejects_explicit_contradictions_but_preserves_absence_claims():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     contradiction = score_fixture_answer(
         fixture, 0,
         "The annual list price is not €450 per Standard seat [northstar-pricing.md].",
@@ -216,7 +220,7 @@ def test_factual_coverage_rejects_explicit_contradictions_but_preserves_absence_
 
 @pytest.mark.parametrize("comparison", ["below", "less than", "under"])
 def test_factual_coverage_rejects_comparative_prices_but_not_unrelated_comparisons(comparison):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     comparative = score_fixture_answer(
         fixture, 0,
         f"The annual list price is {comparison} €450 per Standard seat [northstar-pricing.md].",
@@ -232,7 +236,7 @@ def test_factual_coverage_rejects_comparative_prices_but_not_unrelated_compariso
 
 
 def test_unrelated_negative_detail_does_not_contradict_the_expected_price():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     score = score_fixture_answer(
         fixture, 0,
@@ -334,7 +338,7 @@ def test_duration_units_distinguish_calendar_days_from_business_days():
 
 
 def test_right_source_uses_the_declared_document_and_empty_sources_are_not_applicable():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     correct = score_fixture_answer(
         fixture, 0,
         "The annual list price is €450 per Standard seat [northstar-pricing.md].",
@@ -438,7 +442,7 @@ def test_split_source_locations_remain_associated_with_their_file():
 
 
 def test_numbers_from_documents_and_question_results_are_supported_but_new_numbers_are_invented():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     supported_from_question = score_fixture_answer(
         fixture, 1, "The annual list cost is €22,500 [northstar-pricing.md].",
     )
@@ -452,7 +456,7 @@ def test_numbers_from_documents_and_question_results_are_supported_but_new_numbe
 
 
 def test_ambiguous_separator_is_not_normalized_to_a_different_supported_value():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     score = score_fixture_answer(
         fixture, 1,
@@ -464,7 +468,7 @@ def test_ambiguous_separator_is_not_normalized_to_a_different_supported_value():
 
 
 def test_numeric_source_locators_are_excluded_from_invented_number_checks():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     score = score_fixture_answer(
         fixture, 0,
@@ -475,7 +479,7 @@ def test_numeric_source_locators_are_excluded_from_invented_number_checks():
 
 
 def test_bracketed_numeric_claims_are_checked_while_labeled_page_locators_are_ignored():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     score = score_fixture_answer(
         fixture, 0,
@@ -494,7 +498,7 @@ def test_bracketed_numeric_claims_are_checked_while_labeled_page_locators_are_ig
 
 
 def test_not_in_docs_requires_a_deterministic_unavailable_statement():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     correct = score_fixture_answer(
         fixture, 4, "The documents do not specify a warranty period.",
     )
@@ -519,7 +523,7 @@ def test_not_in_docs_requires_a_deterministic_unavailable_statement():
     ],
 )
 def test_not_in_docs_supports_italian_and_german(answer, expected):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
 
     score = score_fixture_answer(fixture, 4, answer)
 
@@ -527,7 +531,7 @@ def test_not_in_docs_supports_italian_and_german(answer, expected):
 
 
 def test_not_in_docs_rejects_a_mixed_unavailable_claim_and_unsupported_value():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     mixed = score_fixture_answer(
         fixture, 4,
         "The documents do not specify a warranty, but it lasts two years.",
@@ -543,7 +547,7 @@ def test_not_in_docs_rejects_a_mixed_unavailable_claim_and_unsupported_value():
 
 
 def test_conflict_requires_both_values_and_a_current_cue_for_the_expected_current_value():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     question = fixture.questions[5]
     sources = " [northstar-product.md] [northstar-proposal.md]"
     correct = score_fixture_answer(fixture, 5, question["expected"] + sources)
@@ -628,7 +632,7 @@ def test_conflict_detection_supports_italian_and_german(
 
 
 def test_scores_preserve_answer_latency_and_aggregate_by_kind():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     answers = [
         Answer(
             question["question"],
@@ -672,7 +676,7 @@ def test_precision_report_empty_input_does_not_report_all_checks_passed(capsys):
 
 
 def test_score_answers_rejects_mismatched_counts_and_question_order():
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     answers = [
         Answer(question["question"], question["expected"], 0.1, 0.3)
         for question in fixture.questions
@@ -699,7 +703,7 @@ def test_score_answers_rejects_mismatched_counts_and_question_order():
     ],
 )
 def test_score_answer_rejects_missing_or_invalid_timing_fields(first_token, total):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     question = fixture.questions[0]
     answer = Answer(question["question"], question["expected"], first_token, total)
 
@@ -763,7 +767,7 @@ def stub_precision_cli(monkeypatch, fixture, scores):
 
 
 def test_precision_cli_uses_provider_and_model_defaults(monkeypatch, capsys):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     scores = [cli_score("lookup", right_source=True)]
     calls, fake_copilot = stub_precision_cli(monkeypatch, fixture, scores)
 
@@ -780,7 +784,7 @@ def test_precision_cli_uses_provider_and_model_defaults(monkeypatch, capsys):
 
 
 def test_precision_cli_forwards_selected_provider_and_model(monkeypatch):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     calls, _ = stub_precision_cli(monkeypatch, fixture, [cli_score("lookup")])
 
     assert precision.main(["--provider", "ollama", "--model", "llama-test"]) == 0
@@ -792,7 +796,7 @@ def test_precision_cli_forwards_selected_provider_and_model(monkeypatch):
 
 
 def test_precision_cli_reports_metrics_na_values_and_failed_check_status(monkeypatch, capsys):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     scores = [
         cli_score("lookup", right_source=True),
         cli_score("not_in_docs", right_source=None, not_in_docs=True),
@@ -849,7 +853,7 @@ def test_precision_cli_returns_nonzero_for_empty_fixture(monkeypatch, capsys):
 
 
 def test_precision_cli_returns_nonzero_with_useful_message_on_evaluation_failure(monkeypatch, capsys):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     calls, _ = stub_precision_cli(monkeypatch, fixture, [])
 
     def fail_answer(copilot, questions):
@@ -862,7 +866,7 @@ def test_precision_cli_returns_nonzero_with_useful_message_on_evaluation_failure
 
 
 def test_precision_cli_catches_report_generation_failures(monkeypatch, capsys):
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_dir=PRECISION_STUB_DIR)
     stub_precision_cli(monkeypatch, fixture, [cli_score("lookup", right_source=True)])
 
     def fail_report(scores):
