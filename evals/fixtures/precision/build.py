@@ -2,8 +2,9 @@
 
     uv run python -m evals.fixtures.precision.build
 
-Writes the binary files next to this script: two price lists (.xlsx), a services agreement (.pdf) and a
-product sheet (.docx). terms.txt is plain text and is kept in the repository as written. Everything here
+Writes the binary files into documents/ next to this script, where evals/precision.py loads them: two price
+lists (.xlsx), a services agreement (.pdf) and a product sheet (.docx). documents/terms.txt is plain text and
+is kept in the repository as written. Everything here
 is invented. The figures agree across files, except the 2025 and 2026 price lists, which disagree on
 purpose (the `conflict` questions).
 
@@ -20,6 +21,7 @@ from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 HERE = Path(__file__).parent
+DOCUMENTS = HERE / "documents"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # zip entry timestamps, so a rebuild gives the same bytes for Word
 
 # -- price lists ---------------------------------------------------------------------------------
@@ -130,11 +132,12 @@ AGREEMENT_PAGES = [
     [
         "5. Service levels",
         "5.1 Halden Systems targets 99.9% monthly uptime for the Relay service.",
-        "5.2 If monthly uptime falls below the target, the Customer receives a",
-        "service credit on that month's fee:",
-        "below 99.9%: 10% credit",
-        "below 99.0%: 25% credit",
+        "5.2 If monthly uptime falls below the target, the Customer receives one",
+        "service credit on that month's fee, from the band the uptime falls in:",
+        "99.0% up to but not including 99.9%: 10% credit",
+        "95.0% up to but not including 99.0%: 25% credit",
         "below 95.0%: 50% credit",
+        "Credits from different bands are not added together.",
         "5.3 Service credits are the Customer's only remedy for missed uptime.",
         "",
         "6. Liability",
@@ -265,7 +268,7 @@ def _write_docx(path: Path) -> None:
             archive.writestr(info, content)
 
 
-def build(target: Path = HERE) -> list[Path]:
+def build(target: Path = DOCUMENTS) -> list[Path]:
     """Write the binary documents into `target` and return their paths."""
     target.mkdir(parents=True, exist_ok=True)
     paths = {
