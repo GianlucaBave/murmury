@@ -1,17 +1,24 @@
-"""The precision document set (issue #224) loads cleanly and can be rebuilt from the repository.
+"""The precision set (issue #224): documents that load and rebuild, and questions that hold up against them.
 
-No model and no network: the files are read through copilot.material, the same way a call reads them.
+No model and no network: the files are read through copilot.material, the same way a call reads them, and
+the labelled questions are checked against the cells, pages and lines they cite.
 """
 
+import json
+import re
+from collections import Counter
 from pathlib import Path
 
+import openpyxl
 import pypdf
 import pytest
 
 from copilot import material
-from evals.fixtures.precision import build
+from evals.fixtures.precision import build, review
 
-PRECISION = Path(__file__).resolve().parent.parent / "evals" / "fixtures" / "precision"
+PRECISION = Path(__file__).resolve().parent.parent / "evals" / "fixtures" / "precision" / "documents"
+QUESTIONS = json.loads((PRECISION.parent / "questions.json").read_text(encoding="utf-8"))
+KINDS = ("lookup", "calculation", "not_in_docs", "conflict", "follow_up", "near_miss")
 DOCUMENTS = [
     "price-list-2026.xlsx",
     "price-list-2025.xlsx",
@@ -66,3 +73,137 @@ def test_figures_that_read_differently_by_locale():
     # 1,200 (English thousands) and 1.140 (Italian thousands) are both meant as whole numbers.
     assert "1,200 minutes per seat per month" in _text(PRECISION / "price-list-2026.xlsx")
     assert "EUR 1.140" in _text(PRECISION / "product-sheet.docx")
+
+
+# -- the labelled questions ----------------------------------------------------------------------
+
+
+def _id(item):
+    return item["question"][:60]
+
+
+def _cell(name: str, sheet: str, ref: str):
+    return openpyxl.load_workbook(PRECISION / name, data_only=True)[sheet][ref].value
+
+
+def test_questions_follow_the_part_3_schema():
+    schema = pytest.importorskip("evals.precision_schema")
+    schema.validate_questions(QUESTIONS)
+
+
+def test_questions_cover_every_kind_and_stay_within_the_set_size():
+    counts = Counter(item["kind"] for item in QUESTIONS)
+    assert set(counts) == set(KINDS)
+    assert len(QUESTIONS) <= 100
+    assert len({item["question"] for item in QUESTIONS}) == len(QUESTIONS)
+
+
+def test_some_questions_are_in_italian_or_german():
+    marker = re.compile(r"\b(quanto|offre|viele|kosten)\b", re.IGNORECASE)
+    assert sum(bool(marker.search(item["question"])) for item in QUESTIONS) >= 4
+
+
+def test_follow_ups_point_to_an_earlier_question():
+    seen = set()
+    for item in QUESTIONS:
+        if item["kind"] == "follow_up":
+            assert item["follows"] in seen, _id(item)
+        else:
+            assert item["follows"] is None, _id(item)
+        seen.add(item["question"])
+
+
+@pytest.mark.parametrize("item", QUESTIONS, ids=_id)
+def test_every_source_exists_in_the_documents(item):
+    for source in item["source"]:
+        path = PRECISION / source["file"]
+        assert path.is_file(), source["file"]
+        if "page" in source:
+            assert 1 <= source["page"] <= len(pypdf.PdfReader(path).pages)
+        if "sheet" in source:
+            book = openpyxl.load_workbook(path, data_only=True)
+            assert source["sheet"] in book.sheetnames
+            if "cell" in source:
+                assert _cell(source["file"], source["sheet"], source["cell"]) not in (None, "")
+
+
+def test_not_in_docs_questions_cite_nothing():
+    for item in QUESTIONS:
+        if item["kind"] == "not_in_docs":
+            assert item["source"] == [] and item["numbers"] == [], _id(item)
+
+
+def test_conflict_questions_cite_both_price_lists():
+    for item in QUESTIONS:
+        if item["kind"] == "conflict":
+            files = {source["file"] for source in item["source"]}
+            assert {"price-list-2025.xlsx", "price-list-2026.xlsx"} <= files, _id(item)
+
+
+@pytest.mark.parametrize(
+    "item", [q for q in QUESTIONS if q["kind"] in ("lookup", "conflict", "near_miss")], ids=_id
+)
+def test_looked_up_numbers_appear_in_the_cited_text(item):
+    texts = review._texts()
+    cited = "\n".join(review.cited_text(s, texts, item["numbers"]) for s in item["source"])
+    for number in item["numbers"]:
+        assert any(form in cited for form in review._number_forms(number)), (number, _id(item))
+
+
+def _first_number(text: str) -> float:
+    return float(re.search(r"\d[\d,]*(?:\.\d+)?", text).group().replace(",", ""))
+
+
+def _device_price(model: str) -> float:
+    (sheet,) = material.load([PRECISION / "product-sheet.docx"])
+    row = next(line for line in sheet.text.splitlines() if line.startswith("Price per device"))
+    room, plus = (_first_number(cell) for cell in row.split(" | ")[1:])
+    return plus if model == "plus" else room
+
+
+def _recompute() -> dict[str, list[float]]:
+    """Every calculation result, worked out again from the cells the question cites."""
+
+    def plan(ref):
+        return _cell("price-list-2026.xlsx", "Plans", ref)
+
+    def band(ref):
+        return 1 - _cell("price-list-2026.xlsx", "Volume discounts", ref) / 100
+
+    def addon(ref):
+        return _first_number(_cell("price-list-2026.xlsx", "Add-ons", ref))
+
+    yearly_months = 10  # Plans!B10: "a year costs 10 months"
+    late_interest, credit_below_99 = 0.015, 0.25  # agreement page 2 (3.2) and page 3 (5.2)
+    plus, setup = _device_price("plus"), addon("B4")
+    return {
+        "What does the Team plan cost for 50 seats, paid yearly?": [50 * plan("B7") * yearly_months],
+        "What is the monthly bill for 120 Business seats?": [
+            120 * plan("B8") * band("B3"),
+            plan("B8") * band("B3"),
+        ],
+        "What do 300 Starter seats cost for a year, paid yearly?": [
+            300 * plan("B6") * band("B4") * yearly_months,
+            plan("B6") * band("B4"),
+        ],
+        "What do five Relay Room Plus devices cost with a setup visit for each room?": [5 * (plus + setup)],
+        "A customer has 100 Team seats on monthly billing and uptime last month was 98.7%. "
+        "How much service credit do they get?": [
+            100 * plan("B7") * band("B3") * credit_below_99,
+            100 * plan("B7") * band("B3"),
+        ],
+        "How much interest is due on a EUR 10,000 invoice paid one month late?": [10_000 * late_interest],
+        "Was kosten 2.000 zusätzliche Transkriptionsminuten?": [2_000 * addon("B6")],
+        "And for 80 seats?": [80 * plan("B7") * yearly_months],
+        "And if they pay monthly instead, what is the monthly bill?": [80 * plan("B7")],
+        "What if they order 10 of them instead?": [10 * (plus * 0.92 + setup), plus * 0.92],
+    }
+
+
+def test_every_calculation_recomputes_from_its_cited_cells():
+    recomputed = _recompute()
+    calculated = [q for q in QUESTIONS if q["kind"] in ("calculation", "follow_up") and q["numbers"]]
+    calculated = [q for q in calculated if q["question"] in recomputed or q["kind"] == "calculation"]
+    for item in calculated:
+        assert item["question"] in recomputed, f"no recomputation for: {_id(item)}"
+        assert item["numbers"] == pytest.approx(recomputed[item["question"]]), _id(item)

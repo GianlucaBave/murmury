@@ -3,8 +3,10 @@ Last updated: 1 March 2026
 
 Support
 - Support hours: Monday to Friday, 08:00 to 18:00 CET, except Irish public holidays.
-- First response: Starter within 2 working days, Team within 1 working day,
-  Business within 4 hours during support hours.
+- First response time, by plan:
+  - Starter: within 2 working days
+  - Team: within 1 working day
+  - Business: within 4 hours during support hours
 - Outages that affect all customers are handled 24/7 on every plan.
 
 Trial
