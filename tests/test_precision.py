@@ -506,6 +506,26 @@ def test_not_in_docs_requires_a_deterministic_unavailable_statement():
     assert incorrect.not_in_docs is False
 
 
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("La durata della garanzia non è indicata nei documenti.", True),
+        ("Nei documenti non è riportato un periodo di garanzia.", True),
+        ("Nei documenti non solo è indicato il prezzo, ma anche lo sconto.", False),
+        ("La garanzia dura due anni.", False),
+        ("Die Garantiezeit ist in den Unterlagen nicht angegeben.", True),
+        ("Die Garantiezeit ist nicht in den Dokumenten erwähnt.", True),
+        ("Die Garantie dauert zwei Jahre.", False),
+    ],
+)
+def test_not_in_docs_supports_italian_and_german(answer, expected):
+    fixture = load_fixture()
+
+    score = score_fixture_answer(fixture, 4, answer)
+
+    assert score.not_in_docs is expected
+
+
 def test_not_in_docs_rejects_a_mixed_unavailable_claim_and_unsupported_value():
     fixture = load_fixture()
     mixed = score_fixture_answer(
@@ -566,6 +586,45 @@ def test_conflict_requires_both_values_and_a_current_cue_for_the_expected_curren
     assert no_current_cue.conflict_flagged is False
     assert wrong_current_value.conflict_flagged is False
     assert missing_old_value.conflict_flagged is False
+
+
+@pytest.mark.parametrize(
+    ("question_text", "expected", "valid_answer", "no_current_cue", "old_as_current"),
+    [
+        (
+            "Qual è la regola attuale per i giorni di onboarding?",
+            "La regola attuale prevede 10 giorni; sostituisce la precedente regola di 5 giorni.",
+            "La regola aggiornata prevede 10 giorni; sostituisce la precedente regola di 5 giorni.",
+            "La regola prevede 10 giorni; in passato era di 5 giorni.",
+            "La regola precedente prevedeva 10 giorni; la regola attuale prevede 5 giorni.",
+        ),
+        (
+            "Welche Onboarding-Regel gilt aktuell?",
+            "Die aktuell gültige Onboarding-Regel beträgt 10 Tage; sie ersetzt die frühere Regel mit 5 Tagen.",
+            "Die neueste Onboarding-Regel beträgt 10 Tage; sie ersetzt die frühere Regel mit 5 Tagen.",
+            "Die Onboarding-Regel beträgt 10 Tage; früher waren es 5 Tage.",
+            "Die frühere Regel galt 10 Tage; die aktuell gültige Regel beträgt 5 Tage.",
+        ),
+    ],
+)
+def test_conflict_detection_supports_italian_and_german(
+    question_text, expected, valid_answer, no_current_cue, old_as_current,
+):
+    question: Question = {
+        "question": question_text,
+        "expected": expected,
+        "numbers": [10, 5],
+        "source": [],
+        "kind": "conflict",
+        "follows": None,
+    }
+
+    def score(text):
+        return score_answer(question, Answer(question_text, text, 0.1, 0.3), [])
+
+    assert score(valid_answer).conflict_flagged is True
+    assert score(no_current_cue).conflict_flagged is False
+    assert score(old_as_current).conflict_flagged is False
 
 
 def test_scores_preserve_answer_latency_and_aggregate_by_kind():

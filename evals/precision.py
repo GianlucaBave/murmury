@@ -147,6 +147,18 @@ _FILE_LOCATOR = re.compile(
     r"(?:md|pdf|docx?|xlsx?|pptx?|csv|rtf|txt)(?![\w.-])",
     re.IGNORECASE,
 )
+_NOT_IN_DOCUMENT_MULTILINGUAL = re.compile(
+    r"\bnon\s+(?:è|e')\s+indicat\w*"
+    r"|\bnon\s+risulta\b"
+    r"|\bnon\s+(?:è|viene)\s+(?:specificat|menzionat|riportat)\w*"
+    r"|\bnei\s+documenti\s+non\s+(?:è|e')\s+"
+    r"(?:indicat|specificat|menzionat|riportat)\w*"
+    r"|\bnicht\s+(?:in\s+den\s+(?:unterlagen|dokument(?:en|e)?)|"
+    r"im\s+dokument(?:en|e)?)\b"
+    r"|\bnicht\s+(?:angegeben|erwähnt)\b"
+    r"|\bkeine\s+angabe\w*",
+    re.IGNORECASE,
+)
 _PAGE_LOCATOR = re.compile(r"^(?:p(?:age)?\.?\s*)\d+(?:\s*[-–]\s*\d+)?$", re.IGNORECASE)
 _CELL_LOCATOR = re.compile(r"^[A-Z]{1,3}\d+$", re.IGNORECASE)
 _LABELED_LOCATOR = re.compile(
@@ -158,9 +170,19 @@ _STOP_WORDS = frozenset({
     "for", "from", "in", "is", "it", "its", "of", "on", "or", "per", "the", "that",
     "these", "this", "those", "to", "was", "were", "with",
 })
-_CURRENT_CUE = re.compile(r"\b(?:current|currently|revised|updated|latest)\b", re.IGNORECASE)
-_SUPERSEDES_BEFORE = re.compile(r"\b(?:superseded by|replaced by)\b", re.IGNORECASE)
-_SUPERSEDES_AFTER = re.compile(r"\b(?:supersedes|replaces|replacing)\b", re.IGNORECASE)
+_CURRENT_CUE = re.compile(
+    r"\b(?:current|currently|revised|updated|latest|attual\w*|in\s+vigore|"
+    r"aggiornat\w*|più\s+recent[ei]|aktuell\w*|gültig\w*|neuest\w*)\b",
+    re.IGNORECASE,
+)
+_SUPERSEDES_BEFORE = re.compile(
+    r"\b(?:superseded by|replaced by|sostituit[oaie]\s+da|ersetzt\s+durch)\b",
+    re.IGNORECASE,
+)
+_SUPERSEDES_AFTER = re.compile(
+    r"\b(?:supersedes|replaces|replacing|sostituisce|ersetzt)\b",
+    re.IGNORECASE,
+)
 _NEGATION = re.compile(
     r"\b(?:not|no|never|neither|isn't|aren't|wasn't|weren't|doesn't|don't|"
     r"didn't|can't|cannot|won't|wouldn't|shouldn't|without|false|incorrect)\b",
@@ -744,7 +766,10 @@ def score_answer(
     )
 
     not_in_docs = (
-        check_not_in_document(answer.text) and not invented
+        (
+            check_not_in_document(answer.text)
+            or _NOT_IN_DOCUMENT_MULTILINGUAL.search(answer.text) is not None
+        ) and not invented
         if question["kind"] == "not_in_docs" else None
     )
     conflict_flagged = (
