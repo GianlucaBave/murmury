@@ -1082,9 +1082,9 @@ def test_not_in_docs_avoids_false_positive_on_non_solo_e_indicato():
     [
         (
             "How much notice is required to cancel?",
-            "Written notice at least 60 days before the end of the term.",
+            "Written notice at least 60 days before the end of the current term.",
             [60],
-            "SAY: Written notice of at least 60 days is needed before the end of the term. "
+            "SAY: Written notice of at least 60 days is needed before the term ends. "
             "- The initial term of the agreement is 12 months [§1.1]",
         ),
         (
@@ -1099,8 +1099,8 @@ def test_not_in_docs_avoids_false_positive_on_non_solo_e_indicato():
             "Quanto costa Relay Room Plus con visita in Italia?",
             "EUR 1.140 (IVA esclusa), cioè 1140 euro.",
             [1140],
-            "SAY: In Italia la Relay Room Plus con visita costa 1140 euro. "
-            "- La cifra di 1140 euro è IVA esclusa [product-sheet.docx]",
+            "SAY: In Italia la Relay Room Plus con visita costa 1.140 euro. "
+            "- La cifra di 1.140 euro è IVA esclusa [product-sheet.docx]",
         ),
         (
             "What do five Relay Room Plus devices with setup visits cost?",

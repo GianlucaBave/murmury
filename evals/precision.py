@@ -169,7 +169,7 @@ _LABELED_LOCATOR = re.compile(
 _STOP_WORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "do", "does",
     "for", "from", "in", "is", "it", "its", "of", "on", "or", "per", "the", "that",
-    "these", "this", "those", "to", "was", "were", "with", "cioè",
+    "these", "this", "those", "to", "was", "were", "with", "cioè", "current",
 })
 _CURRENT_CUE = re.compile(
     r"\b(?:current|currently|revised|updated|latest|attual\w*|in\s+vigore|"
@@ -376,12 +376,11 @@ def _decimal(value: int | float) -> Decimal:
 def _expected_number_aliases(question: Question) -> dict[Decimal, set[str]]:
     tokens = _number_matches(question["expected"])
     aliases: dict[Decimal, set[str]] = {}
-    if len(tokens) != len(question["numbers"]):
-        return aliases
-    for token, value in zip(tokens, question["numbers"]):
+    for value in question["numbers"]:
         expected_value = _decimal(value)
-        if _number_value(token.group()) == expected_value or expected_value in _ambiguous_values(token.group()):
-            aliases.setdefault(expected_value, set()).add(token.group())
+        for token in tokens:
+            if _number_value(token.group()) == expected_value or expected_value in _ambiguous_values(token.group()):
+                aliases.setdefault(expected_value, set()).add(token.group())
     return aliases
 
 
@@ -407,7 +406,11 @@ def _content_terms(text: str) -> set[str]:
             if distance <= 2:
                 for index in range(unit.start(), unit.end()):
                     masked[index] = " "
-    return {word.casefold() for word in _WORD.findall("".join(masked))} - _STOP_WORDS
+    terms = {word.casefold() for word in _WORD.findall("".join(masked))} - _STOP_WORDS
+    return {
+        term[:-1] if len(term) > 3 and term.endswith("s") and not term.endswith(("ss", "us", "is")) else term
+        for term in terms
+    }
 
 
 def _answer_has_number(token: str, value: Decimal, aliases: dict[Decimal, set[str]]) -> bool:
