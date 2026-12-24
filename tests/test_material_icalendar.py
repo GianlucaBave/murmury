@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from copilot.setup import SUFFIXES
+
 import pytest
 
 from copilot.material import (
@@ -50,10 +52,8 @@ def test_unfold_icalendar_lines_supports_tab_continuation():
     ]
 
 
-def test_unfold_icalendar_lines_rejects_initial_continuation():
-    with pytest.raises(ValueError):
-        _unfold_icalendar_lines(" continued text")
-
+def test_unfold_icalendar_lines_skips_initial_continuation():
+    assert _unfold_icalendar_lines(" continued text") == []
 
 def test_load_extracts_event_and_attendee_responses(tmp_path):
     calendar = tmp_path / "meeting.ics"
@@ -176,7 +176,8 @@ END:VCALENDAR
     assert warning is None
     assert "Uploaded Calendar Meeting" in text
     assert "Anna Rossi <anna@example.com> — accepted" in text
-def test_load_rejects_calendar_missing_end_marker(tmp_path):
+
+def test_load_preserves_events_when_calendar_end_marker_is_missing(tmp_path):
     calendar = tmp_path / "incomplete.ics"
     calendar.write_text(
         """BEGIN:VCALENDAR
@@ -191,5 +192,101 @@ END:VEVENT
 
     sources = load([calendar])
 
-    assert sources[0].text == ""
-    assert sources[0].warning is not None
+    assert len(sources) == 1
+    assert "Event: Incomplete Meeting" in sources[0].text
+    assert "Starts:" in sources[0].text
+    assert sources[0].warning is None
+
+def test_ics_is_in_setup_suffixes():
+    assert ".ics" in SUFFIXES
+
+def test_load_handles_trailing_whitespace_on_calendar_end_marker(tmp_path):
+    calendar = tmp_path / "trailing_space.ics"
+    content = """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Whitespace Meeting
+DTSTART:20270115T100000Z
+END:VEVENT
+END:VCALENDAR
+"""
+    content = content.replace(
+        "END:VCALENDAR\n",
+        "END:VCALENDAR   \n",
+    )
+    calendar.write_text(content, encoding="utf-8")
+
+    sources = load([calendar])
+
+    assert sources[0].warning is None
+    assert "Event: Whitespace Meeting" in sources[0].text
+
+def test_load_skips_malformed_lines_and_preserves_valid_event(tmp_path):
+    calendar = tmp_path / "malformed.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+INVALID LINE WITHOUT COLON
+BEGIN:VEVENT
+SUMMARY:Valid Meeting
+THIS LINE IS MALFORMED
+DTSTART:20270115T100000Z
+END:VEVENT
+END:VCALENDAR
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+
+    assert sources[0].warning is None
+    assert "Event: Valid Meeting" in sources[0].text
+
+
+def test_load_preserves_event_when_end_event_is_missing(tmp_path):
+    calendar = tmp_path / "missing_end_event.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Partial Meeting
+DTSTART:20270115T100000Z
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+
+    assert sources[0].warning is None
+    assert "Event: Partial Meeting" in sources[0].text
+
+
+def test_load_places_upcoming_events_before_past_events(tmp_path):
+    calendar = tmp_path / "upcoming_first.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Past Meeting
+DTSTART:20200110T100000Z
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Later Upcoming Meeting
+DTSTART:20990120T100000Z
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Earlier Upcoming Meeting
+DTSTART:20990115T100000Z
+END:VEVENT
+END:VCALENDAR
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+    text = sources[0].text
+
+    assert text.index("Earlier Upcoming Meeting") < text.index(
+        "Later Upcoming Meeting"
+    )
+    assert text.index("Later Upcoming Meeting") < text.index("Past Meeting")

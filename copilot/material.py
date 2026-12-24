@@ -956,13 +956,17 @@ def _srt(path: Path) -> str:
 
 
 def _ics_unescape(value: str) -> str:
-    """Unescape iCalendar text values."""
-    return (
-        value.replace("\\n", "\n")
-        .replace("\\N", "\n")
-        .replace("\\,", ",")
-        .replace("\\;", ";")
-        .replace("\\\\", "\\")
+    """Unescape iCalendar text values in a single pass."""
+    return re.sub(
+        r"\\([\\;,nN])",
+        lambda match: {
+            "\\": "\\",
+            ";": ";",
+            ",": ",",
+            "n": "\n",
+            "N": "\n",
+        }[match.group(1)],
+        value,
     )
 
 
@@ -1045,36 +1049,32 @@ def _ics(path: Path) -> str:
     """Load an iCalendar file into readable event blocks."""
 
     raw = _text(path)
-    lines = _unfold_icalendar_lines(raw)
-
-
-    if (
-        not lines
-        or lines[0] != "BEGIN:VCALENDAR"
-        or lines[-1] != "END:VCALENDAR"
-    ):
-        raise ValueError("not a valid iCalendar file")
+    lines = [line.rstrip() for line in _unfold_icalendar_lines(raw)]
 
     events = []
     current_event = None
 
     for line in lines:
         if line == "BEGIN:VEVENT":
-            if current_event is not None:
-                raise ValueError("nested calendar event")
+            if current_event is not None and current_event:
+                events.append(current_event)
             current_event = []
 
         elif line == "END:VEVENT":
-            if current_event is None:
-                raise ValueError("unexpected END:VEVENT")
-            events.append(current_event)
-            current_event = None
+            if current_event is not None:
+                if current_event:
+                    events.append(current_event)
+                current_event = None
 
         elif current_event is not None:
-            current_event.append(_parse_icalendar_property(line))
+            try:
+                current_event.append(_parse_icalendar_property(line))
+            except ValueError:
+                continue
 
-    if current_event is not None:
-        raise ValueError("unterminated calendar event")
+    # Preserve a readable event even if END:VEVENT is missing.
+    if current_event:
+        events.append(current_event)
 
     if not events:
         return ""
@@ -1089,16 +1089,18 @@ def _ics(path: Path) -> str:
             value = _ics_unescape(value)
 
             if name == "ATTENDEE":
-                email = value.removeprefix("mailto:")
+                email = re.sub(r"(?i)^mailto:", "", value)
                 attendee_name = params.get("CN", email)
                 status = params.get("PARTSTAT", "NEEDS-ACTION")
                 attendees.append(
                     f"{attendee_name} <{email}> — {status.replace('-', ' ').lower()}"
                 )
+
             elif name == "ORGANIZER":
-                email = value.removeprefix("mailto:")
+                email = re.sub(r"(?i)^mailto:", "", value)
                 fields["organizer"] = params.get("CN", email)
                 fields["organizer_email"] = email
+
             else:
                 fields[name] = (value, params)
 
@@ -1119,6 +1121,7 @@ def _ics(path: Path) -> str:
             start_sort = start_sort.astimezone(timezone.utc)
 
         end_text = None
+
         if "DTEND" in fields:
             value, params = fields["DTEND"]
             _, end_text = _ics_datetime(value, params)
@@ -1157,9 +1160,17 @@ def _ics(path: Path) -> str:
 
         parsed_events.append((start_sort, "\n".join(output)))
 
-    parsed_events.sort(key=lambda event: event[0])
+    now = datetime.now(timezone.utc)
 
+    # Upcoming events first (earliest first), then past events (latest first).
+    parsed_events.sort(
+        key=lambda event: (
+            event[0] < now,
+            event[0] if event[0] >= now else -event[0].timestamp(),
+        )
+    )
     return "\n\n".join(event[1] for event in parsed_events)
+
 
 def load(paths: list[Path]) -> list[Source]:
     sources = []
@@ -1356,17 +1367,20 @@ def _parse_icalendar_property(line: str) -> tuple[str, dict[str, str], str]:
 
 
 def _unfold_icalendar_lines(text: str) -> list[str]:
-    """Unfold iCalendar continuation lines."""
+    """Normalize and unfold iCalendar lines."""
+
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     unfolded = []
 
     for line in normalized.split("\n"):
+        line = line.rstrip()
+
         if line.startswith((" ", "\t")):
             if unfolded:
                 unfolded[-1] += line[1:]
-            else:
-                raise ValueError("calendar starts with a continuation line")
-        elif line:
+            continue
+
+        if line:
             unfolded.append(line)
 
     return unfolded
