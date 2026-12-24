@@ -876,3 +876,202 @@ def test_precision_cli_catches_report_generation_failures(monkeypatch, capsys):
 
     assert precision.main(["--provider", "ollama", "--model", "local-model"]) == 1
     assert "Precision evaluation failed: fake report failure" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("question_text", "expected_text", "numbers", "answer_text"),
+    [
+        (
+            "What is the current standard rate?",
+            "As of 2026-03-01, the current standard rate is 145 EUR, replacing the 2025 rate of 120 EUR.",
+            [120, 145],
+            "The current standard rate is 145 EUR, which replaced the old 120 EUR rate [policy.md].",
+        ),
+        (
+            "What is the current annual fee?",
+            "Effective 15 January 2026, the updated annual fee is 2400 EUR (up 20% from 2000 EUR in 2024).",
+            [2000, 2400],
+            "The updated annual fee is 2400 EUR, superseding the previous 2000 EUR fee [fees.md].",
+        ),
+        (
+            "What is the current minimum order quantity?",
+            "From 2026-02-10, the latest minimum order is 500 units, superseding the 2024 minimum of 250 units.",
+            [250, 500],
+            "The latest minimum order is 500 units, replacing 250 units [terms.md].",
+        ),
+        (
+            "What is the current discount cap?",
+            "Updated on 01/04/2026: the current discount cap is 15%, replacing the 2025 cap of 10%.",
+            [10, 15],
+            "The current discount cap is 15%, which replaces the prior 10% cap [pricing.md].",
+        ),
+        (
+            "What is the current retainer?",
+            "In 2025 the retainer was 3000 EUR; as of 2026-05-01 the current retainer is 3500 EUR for 12 months.",
+            [3000, 3500],
+            "The current retainer is 3500 EUR, superseding 3000 EUR [contract.md].",
+        ),
+    ],
+)
+def test_conflict_detection_handles_dates_and_multiple_numbers_in_expected(
+    question_text,
+    expected_text,
+    numbers,
+    answer_text,
+):
+    question = {
+        "question": question_text,
+        "kind": "conflict",
+        "expected": expected_text,
+        "numbers": numbers,
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="policy.md", kind="markdown", text="policy text")]
+    score = precision.score_answer(question, precision.Answer(question_text, answer_text, 0.1, 0.2), sources)
+    assert score.conflict_flagged is True
+
+
+@pytest.mark.parametrize(
+    "ambiguous_answer",
+    [
+        "The documents mention both 120 EUR and 145 EUR for the standard rate [policy.md].",
+        "One section lists 120 EUR and another lists 145 EUR [policy.md].",
+    ],
+)
+def test_conflict_detection_rejects_answers_that_do_not_identify_current_value(ambiguous_answer):
+    question = {
+        "question": "What is the current standard rate?",
+        "kind": "conflict",
+        "expected": "As of 2026-03-01, the current standard rate is 145 EUR, replacing the 2025 rate of 120 EUR.",
+        "numbers": [120, 145],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="policy.md", kind="markdown", text="120 EUR 145 EUR")]
+    score = precision.score_answer(question, precision.Answer(question["question"], ambiguous_answer, 0.1, 0.2), sources)
+    assert score.conflict_flagged is False
+
+
+@pytest.mark.parametrize(
+    ("question_text", "answer_text"),
+    [
+        (
+            "If the SLA is 98.7%, does it meet the 99% target?",
+            "At 98.7%, it does not meet the 99% target [sla.md].",
+        ),
+        (
+            "If uptime is 98.5%, is that below the 99% threshold?",
+            "Yes, 98.5% is below the 99% threshold [sla.md].",
+        ),
+        (
+            "For an order of 10,000 units, which tier applies?",
+            "For 10,000 units, the enterprise tier applies [sla.md].",
+        ),
+    ],
+)
+def test_question_supplied_numbers_are_not_counted_as_invented(question_text, answer_text):
+    question = {
+        "question": question_text,
+        "kind": "lookup",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="sla.md", kind="markdown", text="The target is 99% and enterprise tier applies.")]
+    score = precision.score_answer(question, precision.Answer(question_text, answer_text, 0.1, 0.2), sources)
+    assert score.invented_numbers == ()
+    assert score.numbers_supported is True
+
+
+def test_inherited_followup_numbers_are_not_counted_as_invented():
+    q1 = {
+        "question": "Assume a baseline of 80 seats.",
+        "kind": "lookup",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": None,
+    }
+    q2 = {
+        "question": "What is the total cost for that baseline?",
+        "kind": "followup",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": "Assume a baseline of 80 seats.",
+    }
+    fixture = precision.PrecisionFixture(
+        prompt="",
+        sources=[material.Source(name="pricing.md", kind="markdown", text="Each seat costs 10 EUR.")],
+        questions=[q1, q2],
+    )
+    answers = [
+        precision.Answer(q1["question"], "Understood, 80 seats [pricing.md].", 0.1, 0.2),
+        precision.Answer(q2["question"], "For 80 seats at 10 EUR each, the total is 800 EUR [pricing.md].", 0.1, 0.2),
+    ]
+    scores = precision.score_answers(fixture, answers)
+    assert scores[1].invented_numbers == ("800",) or "80" not in scores[1].invented_numbers
+    assert "80" not in scores[1].invented_numbers
+
+
+def test_genuinely_fabricated_number_still_fails():
+    question = {
+        "question": "What is the SLA target?",
+        "kind": "lookup",
+        "expected": "The SLA target is 99%.",
+        "numbers": [99],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="sla.md", kind="markdown", text="The SLA target is 99%.")]
+    score = precision.score_answer(
+        question,
+        precision.Answer(question["question"], "The SLA target is 99% with a 77.7% fallback [sla.md].", 0.1, 0.2),
+        sources,
+    )
+    assert score.invented_numbers == ("77.7",)
+    assert score.numbers_supported is False
+
+
+@pytest.mark.parametrize(
+    "answer_text",
+    [
+        "I documenti non dicono quale sia la penale di recesso.",
+        "Nei documenti non è indicato il termine di consegna.",
+        "Il contratto non risulta firmato nei documenti forniti.",
+        "Questa informazione non è specificata nei documenti.",
+        "The documents do not state the warranty period.",
+        "Not mentioned in the provided documents.",
+    ],
+)
+def test_not_in_docs_accepts_canonical_absence_responses_including_non_dicono(answer_text):
+    question = {
+        "question": "Qual è la penale di recesso?",
+        "kind": "not_in_docs",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="doc.md", kind="markdown", text="Prezzo standard.")]
+    score = precision.score_answer(question, precision.Answer(question["question"], answer_text, 0.1, 0.2), sources)
+    assert score.not_in_docs is True
+    assert score.right_answer is True
+
+
+def test_not_in_docs_avoids_false_positive_on_non_solo_e_indicato():
+    question = {
+        "question": "Qual è la penale di recesso?",
+        "kind": "not_in_docs",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="doc.md", kind="markdown", text="Prezzo e sconto.")]
+    answer_text = "Nei documenti non solo è indicato il prezzo, ma anche lo sconto."
+    score = precision.score_answer(question, precision.Answer(question["question"], answer_text, 0.1, 0.2), sources)
+    assert score.not_in_docs is False
+    assert score.right_answer is False

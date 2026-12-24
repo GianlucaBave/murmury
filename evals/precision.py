@@ -150,6 +150,7 @@ _FILE_LOCATOR = re.compile(
 _NOT_IN_DOCUMENT_MULTILINGUAL = re.compile(
     r"\bnon\s+(?:è|e')\s+indicat\w*"
     r"|\bnon\s+risulta\b"
+    r"|\bnon\s+dicono\b"
     r"|\bnon\s+(?:è|viene)\s+(?:specificat|menzionat|riportat)\w*"
     r"|\bnei\s+documenti\s+non\s+(?:è|e')\s+"
     r"(?:indicat|specificat|menzionat|riportat)\w*"
@@ -578,14 +579,28 @@ def _current_cue_for_number(
 
 def _expected_current_value(question: Question) -> Decimal | None:
     matches = _number_matches(question["expected"])
-    values = question["numbers"]
-    if len(values) < 2 or len(matches) != len(values):
+    values = [_decimal(value) for value in question["numbers"]]
+    if len(values) < 2:
         return None
     claim_terms = _claim_terms(question)
+    expected_units = _expected_number_units(question)
+    aliases = _expected_number_aliases(question)
+
+    def matches_expected_value(match: re.Match[str], value: Decimal) -> bool:
+        expected_unit = expected_units.get(value)
+        return (
+            _answer_has_number(match.group(), value, aliases)
+            and (expected_unit is None or _unit_for_number(question["expected"], match) == expected_unit)
+        )
+
     current = [
-        _decimal(value)
-        for index, value in enumerate(values)
-        if _current_cue_for_number(question["expected"], matches, index, claim_terms)
+        value
+        for value in dict.fromkeys(values)
+        if any(
+            matches_expected_value(match, value)
+            and _current_cue_for_number(question["expected"], matches, index, claim_terms)
+            for index, match in enumerate(matches)
+        )
     ]
     return current[0] if len(current) == 1 else None
 
@@ -700,6 +715,7 @@ def score_answer(
     question: Question,
     answer: Answer,
     sources: list[material.Source],
+    inherited_texts: tuple[str, ...] | list[str] = (),
 ) -> QuestionScore:
     """Score one answer with deterministic content, provenance, and number checks.
 
@@ -726,17 +742,22 @@ def score_answer(
     answer_matches = _number_matches(answer.text)
     answer_tokens = [match.group() for match in answer_matches]
     documents = "\n\n".join(source.text for source in sources)
-    document_matches = _number_matches(documents)
-    document_tokens = {match.group() for match in document_matches}
-    document_values = {
-        value for token in document_tokens
+    supported_context = "\n\n".join([
+        documents,
+        question["question"],
+        *inherited_texts,
+    ])
+    supported_matches = _number_matches(supported_context)
+    supported_tokens = {match.group() for match in supported_matches}
+    supported_values = {
+        value for token in supported_tokens
         if (value := _number_value(token)) is not None
     }
 
     invented = tuple(dict.fromkeys(
         token for token in answer_tokens
-        if token not in document_tokens
-        and _number_value(token) not in document_values
+        if token not in supported_tokens
+        and _number_value(token) not in supported_values
         and _number_value(token) not in expected_number_values
         and not any(token in aliases.get(value, set()) for value in expected_number_values)
     ))
@@ -772,6 +793,8 @@ def score_answer(
         ) and not invented
         if question["kind"] == "not_in_docs" else None
     )
+    if question["kind"] == "not_in_docs":
+        right_answer = bool(not_in_docs)
     conflict_flagged = (
         _conflict_is_flagged(question, answer.text, aliases)
         if question["kind"] == "conflict" else None
@@ -788,10 +811,23 @@ def score_answers(fixture: PrecisionFixture, answers: list[Answer]) -> list[Ques
     if len(answers) != len(fixture.questions):
         raise ValueError("answer count must match question count")
     scores = []
-    for question, answer in zip(fixture.questions, answers):
+    for index, (question, answer) in enumerate(zip(fixture.questions, answers)):
         if not isinstance(answer, Answer):
             raise TypeError("each result must be an Answer")
-        scores.append(score_answer(question, answer, fixture.sources))
+        inherited_texts: list[str] = []
+        current_index = index
+        while (follows := fixture.questions[current_index].get("follows")) is not None:
+            matches = [
+                parent_index
+                for parent_index in range(current_index)
+                if fixture.questions[parent_index]["question"] == follows
+            ]
+            if len(matches) != 1:
+                break
+            parent_index = matches[0]
+            inherited_texts.append(fixture.questions[parent_index]["question"])
+            current_index = parent_index
+        scores.append(score_answer(question, answer, fixture.sources, tuple(reversed(inherited_texts))))
     return scores
 
 
