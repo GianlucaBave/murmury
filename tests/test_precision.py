@@ -1075,3 +1075,117 @@ def test_not_in_docs_avoids_false_positive_on_non_solo_e_indicato():
     score = precision.score_answer(question, precision.Answer(question["question"], answer_text, 0.1, 0.2), sources)
     assert score.not_in_docs is False
     assert score.right_answer is False
+
+
+@pytest.mark.parametrize(
+    ("question_text", "expected_text", "numbers", "answer_text"),
+    [
+        (
+            "How much notice is required to cancel?",
+            "Written notice at least 60 days before the end of the term.",
+            [60],
+            "SAY: Written notice of at least 60 days is needed before the end of the term. "
+            "- The initial term of the agreement is 12 months [§1.1]",
+        ),
+        (
+            "How long is the free trial?",
+            "14 days, with up to 10 seats.",
+            [14, 10],
+            "SAY: The free trial lasts 14 days and includes up to 10 seats. "
+            "- Every plan can be tried free for 14 days [terms.txt] "
+            "- You can use up to 10 seats during the trial [terms.txt]",
+        ),
+        (
+            "Quanto costa Relay Room Plus con visita in Italia?",
+            "EUR 1.140 (IVA esclusa), cioè 1140 euro.",
+            [1140],
+            "SAY: In Italia la Relay Room Plus con visita costa 1140 euro. "
+            "- La cifra di 1140 euro è IVA esclusa [product-sheet.docx]",
+        ),
+        (
+            "What do five Relay Room Plus devices with setup visits cost?",
+            "EUR 5,700: 5 × (EUR 890 for the device + EUR 250 for the setup visit).",
+            [5700],
+            "SAY: Five Relay Room Plus devices with setup visits cost 5,700 EUR in total. "
+            "- Each Relay Room Plus costs 890 EUR per device [product-sheet.docx] "
+            "- Each Relay Room setup visit costs 250 EUR per room [price-list-2026.xlsx]",
+        ),
+    ],
+)
+def test_paraphrased_answers_with_correct_values_pass_right_answer(
+    question_text,
+    expected_text,
+    numbers,
+    answer_text,
+):
+    question = {
+        "question": question_text,
+        "kind": "lookup",
+        "expected": expected_text,
+        "numbers": numbers,
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="doc.md", kind="markdown", text="60 14 10 1140 5700")]
+    score = precision.score_answer(question, precision.Answer(question_text, answer_text, 0.1, 0.2), sources)
+    assert score.right_answer is True
+
+
+@pytest.mark.parametrize(
+    ("question_text", "expected_text", "numbers", "bad_answer"),
+    [
+        (
+            "How long is the free trial?",
+            "14 days, with up to 10 seats.",
+            [14, 10],
+            "SAY: The free trial lasts 14 days and includes up to 5 seats [terms.txt].",
+        ),
+        (
+            "What do five Relay Room Plus devices with setup visits cost?",
+            "EUR 5,700.",
+            [5700],
+            "SAY: Five Relay Room Plus devices with setup visits cost 5,000 EUR [product-sheet.docx].",
+        ),
+        (
+            "How much notice is required to cancel?",
+            "Written notice at least 60 days before the end of the term.",
+            [60],
+            "SAY: Notice of 60 days is needed [§1.1].",
+        ),
+    ],
+)
+def test_incorrect_values_or_missing_conditions_still_fail(
+    question_text,
+    expected_text,
+    numbers,
+    bad_answer,
+):
+    question = {
+        "question": question_text,
+        "kind": "lookup",
+        "expected": expected_text,
+        "numbers": numbers,
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="doc.md", kind="markdown", text="60 14 10 5700")]
+    score = precision.score_answer(question, precision.Answer(question_text, bad_answer, 0.1, 0.2), sources)
+    assert score.right_answer is False
+
+
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [
+        ("5,700", "5700"),
+        ("5.700", None),
+        ("5,700.50", "5700.50"),
+        ("5.700,50", "5700.50"),
+        ("5700", "5700"),
+        ("5.7", "5.7"),
+    ],
+)
+def test_number_value_parses_common_numeric_formats(token, expected):
+    from decimal import Decimal
+
+    expected_decimal = Decimal(expected) if expected is not None else None
+    assert precision._number_value(token) == expected_decimal

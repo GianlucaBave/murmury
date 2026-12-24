@@ -169,7 +169,7 @@ _LABELED_LOCATOR = re.compile(
 _STOP_WORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "do", "does",
     "for", "from", "in", "is", "it", "its", "of", "on", "or", "per", "the", "that",
-    "these", "this", "those", "to", "was", "were", "with",
+    "these", "this", "those", "to", "was", "were", "with", "cioè",
 })
 _CURRENT_CUE = re.compile(
     r"\b(?:current|currently|revised|updated|latest|attual\w*|in\s+vigore|"
@@ -346,6 +346,8 @@ def _number_value(token: str) -> Decimal | None:
     if not whole.isdigit() or not fraction.isdigit():
         return None
     if len(fraction) == 3 and len(whole) <= 3:
+        if separator == ",":
+            return Decimal(f"{sign}{whole}{fraction}")
         return None
     return Decimal(f"{sign}{whole}.{fraction}")
 
@@ -471,8 +473,26 @@ def _has_comparative_expected_value(question: Question, answer: str) -> bool:
         number_start, number_end = match.start() - start, match.end() - start
         before = clause[max(0, number_start - 32):number_start]
         after = clause[number_end:min(len(clause), number_end + 24)]
-        if _COMPARATIVE_BEFORE.search(before) or _COMPARATIVE_AFTER.search(after):
-            return True
+        has_before = _COMPARATIVE_BEFORE.search(before)
+        has_after = _COMPARATIVE_AFTER.search(after)
+        if has_before or has_after:
+            expected_text = question["expected"]
+            expected_has_same = False
+            for exp_match in _number_matches(expected_text):
+                if any(_answer_has_number(exp_match.group(), value, aliases) for value in expected_values):
+                    exp_start, exp_end = _clause_bounds(expected_text, exp_match.start())
+                    exp_clause = expected_text[exp_start:exp_end]
+                    exp_num_start = exp_match.start() - exp_start
+                    exp_num_end = exp_match.end() - exp_start
+                    exp_before = exp_clause[max(0, exp_num_start - 32):exp_num_start]
+                    exp_after = exp_clause[exp_num_end:min(len(exp_clause), exp_num_end + 24)]
+                    if (has_before and _COMPARATIVE_BEFORE.search(exp_before)) or (
+                        has_after and _COMPARATIVE_AFTER.search(exp_after)
+                    ):
+                        expected_has_same = True
+                        break
+            if not expected_has_same:
+                return True
     return False
 
 
