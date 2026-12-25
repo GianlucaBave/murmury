@@ -11,6 +11,7 @@ styles, inline SVG or the site's navigation, header and footer.
 """
 
 from __future__ import annotations
+
 import csv
 from datetime import datetime, timezone
 import html
@@ -955,6 +956,93 @@ def _srt(path: Path) -> str:
     return _parse_transcript_blocks(_text(path), srt=True)
 
 
+def _parse_icalendar_property(line: str) -> tuple[str, dict[str, str], str]:
+    """Parse an iCalendar property, respecting quoted parameter values."""
+    in_quotes = False
+    colon_index = -1
+
+    # Find the first colon outside quoted parameter values.
+    for index, char in enumerate(line):
+        if char == '"':
+            in_quotes = not in_quotes
+        elif char == ":" and not in_quotes:
+            colon_index = index
+            break
+
+    if colon_index == -1 or in_quotes:
+        raise ValueError("invalid iCalendar property")
+
+    header = line[:colon_index].strip()
+    value = line[colon_index + 1:]
+
+    # Split the header on semicolons outside quoted values.
+    parts = []
+    current = []
+    in_quotes = False
+
+    for char in header:
+        if char == '"':
+            in_quotes = not in_quotes
+
+        if char == ";" and not in_quotes:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+
+    if in_quotes:
+        raise ValueError("unclosed quoted parameter")
+
+    parts.append("".join(current))
+
+    property_name = parts[0].strip().upper()
+
+    if not property_name:
+        raise ValueError("missing property name")
+
+    params = {}
+
+    for part in parts[1:]:
+        if "=" not in part:
+            raise ValueError("invalid property parameter")
+
+        key, parameter_value = part.split("=", 1)
+        key = key.strip().upper()
+        parameter_value = parameter_value.strip()
+
+        if not key:
+            raise ValueError("empty parameter name")
+
+        if (
+            len(parameter_value) >= 2
+            and parameter_value.startswith('"')
+            and parameter_value.endswith('"')
+        ):
+            parameter_value = parameter_value[1:-1]
+
+        params[key] = parameter_value
+
+    return property_name, params, value
+
+def _unfold_icalendar_lines(text: str) -> list[str]:
+    """Normalize and unfold iCalendar lines."""
+
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    unfolded = []
+
+    for line in normalized.split("\n"):
+        line = line.rstrip()
+
+        if line.startswith((" ", "\t")):
+            if unfolded:
+                unfolded[-1] += line[1:]
+            continue
+
+        if line:
+            unfolded.append(line)
+
+    return unfolded
+
 def _ics_unescape(value: str) -> str:
     """Unescape iCalendar text values in a single pass."""
     return re.sub(
@@ -1035,11 +1123,43 @@ def _ics_recurrence(value: str) -> str:
         "SU": "Sunday",
     }
 
+    ordinals = {
+        1: "first",
+        2: "second",
+        3: "third",
+        4: "fourth",
+        5: "fifth",
+        -1: "last",
+        -2: "second-to-last",
+        -3: "third-to-last",
+        -4: "fourth-to-last",
+        -5: "fifth-to-last",
+    }
+
     if "BYDAY" in rules:
-        days = [
-            weekdays.get(day[-2:], day)
-            for day in rules["BYDAY"].split(",")
-        ]
+        days = []
+
+        for day in rules["BYDAY"].split(","):
+            match = re.fullmatch(r"([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)", day)
+
+            if not match:
+                days.append(day)
+                continue
+
+            ordinal_text, weekday_code = match.groups()
+            weekday = weekdays[weekday_code]
+
+            if ordinal_text:
+                ordinal = int(ordinal_text)
+                ordinal_name = ordinals.get(ordinal)
+
+                if ordinal_name:
+                    days.append(f"{ordinal_name} {weekday}")
+                else:
+                    days.append(f"{ordinal_text} {weekday}")
+            else:
+                days.append(weekday)
+
         description += ": " + ", ".join(days)
 
     return description
@@ -1053,25 +1173,35 @@ def _ics(path: Path) -> str:
 
     events = []
     current_event = None
+    nested_component_depth = 0
 
     for line in lines:
-        if line == "BEGIN:VEVENT":
-            if current_event is not None and current_event:
-                events.append(current_event)
-            current_event = []
+        if current_event is None:
+            if line == "BEGIN:VEVENT":
+                current_event = []
+                nested_component_depth = 0
+            continue
 
-        elif line == "END:VEVENT":
-            if current_event is not None:
+        if line.startswith("BEGIN:"):
+            nested_component_depth += 1
+            continue
+
+        if line.startswith("END:"):
+            if nested_component_depth > 0:
+                nested_component_depth -= 1
+            elif line == "END:VEVENT":
                 if current_event:
                     events.append(current_event)
                 current_event = None
+            continue
 
-        elif current_event is not None:
-            try:
-                current_event.append(_parse_icalendar_property(line))
-            except ValueError:
-                continue
+        if nested_component_depth > 0:
+            continue
 
+        try:
+            current_event.append(_parse_icalendar_property(line))
+        except ValueError:
+            continue
     # Preserve a readable event even if END:VEVENT is missing.
     if current_event:
         events.append(current_event)
@@ -1110,23 +1240,38 @@ def _ics(path: Path) -> str:
         start_text = "Not specified"
         start_sort = datetime.max.replace(tzinfo=timezone.utc)
 
+
         if "DTSTART" in fields:
             value, params = fields["DTSTART"]
-            start_dt, start_text = _ics_datetime(value, params)
-            start_sort = start_dt
 
-            if start_sort.tzinfo is None:
-                start_sort = start_sort.astimezone()
+            try:
+                start_dt, start_text = _ics_datetime(value, params)
+                start_sort = start_dt
 
-            start_sort = start_sort.astimezone(timezone.utc)
+                if start_sort.tzinfo is None:
+                    start_sort = start_sort.astimezone()
+
+                start_sort = start_sort.astimezone(timezone.utc)
+
+            except (ValueError, OverflowError):
+                start_text = value
 
         end_text = None
 
         if "DTEND" in fields:
             value, params = fields["DTEND"]
-            _, end_text = _ics_datetime(value, params)
 
-        output = [f"Event: {summary}", f"Starts: {start_text}"]
+            try:
+                _, end_text = _ics_datetime(value, params)
+            except (ValueError, OverflowError):
+                end_text = value
+
+        output = [f"Event: {summary}"]
+
+        if status == "CANCELLED":
+            output.append("Status: CANCELLED")
+
+        output.append(f"Starts: {start_text}")
 
         if end_text:
             output.append(f"Ends: {end_text}")
@@ -1155,8 +1300,6 @@ def _ics(path: Path) -> str:
                 f"Repeats: {_ics_recurrence(fields['RRULE'][0])}"
             )
 
-        if status == "CANCELLED":
-            output.append("Status: CANCELLED")
 
         parsed_events.append((start_sort, "\n".join(output)))
 
@@ -1294,93 +1437,3 @@ def as_prompt(sources: list[Source]) -> str:
     The name is escaped, so a file called 'Offer "final".pdf' or 'R&D <draft>.md' still gives a valid tag."""
     return "\n\n".join(f'<source name="{html.escape(s.name, quote=True)}" kind="{s.kind}">\n{s.text}\n</source>'
                          for s in sources)
-
-
-
-def _parse_icalendar_property(line: str) -> tuple[str, dict[str, str], str]:
-    """Parse an iCalendar property, respecting quoted parameter values."""
-    in_quotes = False
-    colon_index = -1
-
-    # Find the first colon outside quoted parameter values.
-    for index, char in enumerate(line):
-        if char == '"':
-            in_quotes = not in_quotes
-        elif char == ":" and not in_quotes:
-            colon_index = index
-            break
-
-    if colon_index == -1 or in_quotes:
-        raise ValueError("invalid iCalendar property")
-
-    header = line[:colon_index].strip()
-    value = line[colon_index + 1:]
-
-    # Split the header on semicolons outside quoted values.
-    parts = []
-    current = []
-    in_quotes = False
-
-    for char in header:
-        if char == '"':
-            in_quotes = not in_quotes
-
-        if char == ";" and not in_quotes:
-            parts.append("".join(current))
-            current = []
-        else:
-            current.append(char)
-
-    if in_quotes:
-        raise ValueError("unclosed quoted parameter")
-
-    parts.append("".join(current))
-
-    property_name = parts[0].strip().upper()
-
-    if not property_name:
-        raise ValueError("missing property name")
-
-    params = {}
-
-    for part in parts[1:]:
-        if "=" not in part:
-            raise ValueError("invalid property parameter")
-
-        key, parameter_value = part.split("=", 1)
-        key = key.strip().upper()
-        parameter_value = parameter_value.strip()
-
-        if not key:
-            raise ValueError("empty parameter name")
-
-        if (
-            len(parameter_value) >= 2
-            and parameter_value.startswith('"')
-            and parameter_value.endswith('"')
-        ):
-            parameter_value = parameter_value[1:-1]
-
-        params[key] = parameter_value
-
-    return property_name, params, value
-
-
-def _unfold_icalendar_lines(text: str) -> list[str]:
-    """Normalize and unfold iCalendar lines."""
-
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    unfolded = []
-
-    for line in normalized.split("\n"):
-        line = line.rstrip()
-
-        if line.startswith((" ", "\t")):
-            if unfolded:
-                unfolded[-1] += line[1:]
-            continue
-
-        if line:
-            unfolded.append(line)
-
-    return unfolded

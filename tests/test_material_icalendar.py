@@ -9,8 +9,21 @@ from copilot.material import (
     _unfold_icalendar_lines,
     load,
     load_bytes,
+    _ics_recurrence,
     suffix_for_mime,
 )
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("FREQ=MONTHLY;BYDAY=1MO", "Every month: first Monday"),
+        ("FREQ=MONTHLY;BYDAY=-1MO", "Every month: last Monday"),
+        ("FREQ=MONTHLY;BYDAY=2FR", "Every month: second Friday"),
+    ],
+)
+def test_ics_recurrence_preserves_weekday_ordinals(rule, expected):
+    assert _ics_recurrence(rule) == expected
 
 
 def test_property_parser_handles_quoted_comma_and_first_colon():
@@ -290,3 +303,80 @@ END:VCALENDAR
         "Later Upcoming Meeting"
     )
     assert text.index("Later Upcoming Meeting") < text.index("Past Meeting")
+
+
+def test_load_ignores_nested_valarm_properties(tmp_path):
+    calendar = tmp_path / "valarm.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Q1 review
+DTSTART:20270115T100000Z
+DESCRIPTION:Agenda: budget 1.2M
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+    text = sources[0].text
+
+    assert sources[0].warning is None
+    assert "Agenda: budget 1.2M" in text
+    assert "Reminder" not in text
+
+
+def test_load_preserves_valid_events_when_one_event_has_invalid_date(tmp_path):
+    calendar = tmp_path / "invalid_date.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Valid Meeting
+DTSTART:20270115T100000Z
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Invalid Date Meeting
+DTSTART:2027-01-16
+END:VEVENT
+END:VCALENDAR
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+    text = sources[0].text
+
+    assert "Event: Valid Meeting" in text
+    assert "Event: Invalid Date Meeting" in text
+    assert "Starts: 2027-01-16" in text
+
+def test_load_places_cancelled_status_below_event_title(tmp_path):
+    calendar = tmp_path / "cancelled.ics"
+    calendar.write_text(
+        """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+SUMMARY:Cancelled Meeting
+STATUS:CANCELLED
+DTSTART:20270115T100000Z
+END:VEVENT
+END:VCALENDAR
+""",
+        encoding="utf-8",
+    )
+
+    sources = load([calendar])
+    lines = sources[0].text.splitlines()
+
+    assert lines[:2] == [
+        "Event: Cancelled Meeting",
+        "Status: CANCELLED",
+    ]
