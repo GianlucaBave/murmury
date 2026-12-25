@@ -346,8 +346,6 @@ def _number_value(token: str) -> Decimal | None:
     if not whole.isdigit() or not fraction.isdigit():
         return None
     if len(fraction) == 3 and len(whole) <= 3:
-        if separator == ",":
-            return Decimal(f"{sign}{whole}{fraction}")
         return None
     return Decimal(f"{sign}{whole}.{fraction}")
 
@@ -414,7 +412,11 @@ def _content_terms(text: str) -> set[str]:
 
 
 def _answer_has_number(token: str, value: Decimal, aliases: dict[Decimal, set[str]]) -> bool:
-    return _number_value(token) == value or token in aliases.get(value, set())
+    return (
+        _number_value(token) == value
+        or token in aliases.get(value, set())
+        or value in _ambiguous_values(token)
+    )
 
 
 def _is_negation(match: re.Match[str], text: str) -> bool:
@@ -776,12 +778,16 @@ def score_answer(
         value for token in supported_tokens
         if (value := _number_value(token)) is not None
     }
+    for token in supported_tokens:
+        supported_values.update(_ambiguous_values(token))
 
     invented = tuple(dict.fromkeys(
         token for token in answer_tokens
         if token not in supported_tokens
         and _number_value(token) not in supported_values
+        and not any(value in supported_values for value in _ambiguous_values(token))
         and _number_value(token) not in expected_number_values
+        and not any(value in expected_number_values for value in _ambiguous_values(token))
         and not any(token in aliases.get(value, set()) for value in expected_number_values)
     ))
     expected_numbers_present = all(

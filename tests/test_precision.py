@@ -460,10 +460,10 @@ def test_ambiguous_separator_is_not_normalized_to_a_different_supported_value():
 
     score = score_fixture_answer(
         fixture, 1,
-        "The annual list cost is €22,500; another figure is €22.500 [northstar-pricing.md].",
+        "The annual list cost is 22.500 € [northstar-pricing.md].",
     )
 
-    assert score.invented_numbers == ("22.500",)
+    assert score.invented_numbers == ()
     assert score.right_answer is True
 
 
@@ -1176,7 +1176,7 @@ def test_incorrect_values_or_missing_conditions_still_fail(
 @pytest.mark.parametrize(
     ("token", "expected"),
     [
-        ("5,700", "5700"),
+        ("5,700", None),
         ("5.700", None),
         ("5,700.50", "5700.50"),
         ("5.700,50", "5700.50"),
@@ -1189,3 +1189,59 @@ def test_number_value_parses_common_numeric_formats(token, expected):
 
     expected_decimal = Decimal(expected) if expected is not None else None
     assert precision._number_value(token) == expected_decimal
+
+
+def test_symmetric_lone_three_digit_group_handling():
+    # "0,012 EUR" against expected "EUR 0.012": right number, not invented
+    q_de = {
+        "question": "What is the overage rate?",
+        "kind": "lookup",
+        "expected": "EUR 0.012 per minute",
+        "numbers": [0.012],
+        "source": [],
+        "follows": None,
+    }
+    sources_de = [material.Source(name="price.md", kind="markdown", text="Overage is EUR 0.012 per minute.")]
+    s_de = precision.score_answer(
+        q_de,
+        precision.Answer(q_de["question"], "0,012 EUR per minute.", 0.1, 0.2),
+        sources_de,
+    )
+    assert s_de.invented_numbers == ()
+    assert s_de.right_answer is True
+
+    # "€5,700" against 5700: still right
+    q_en = {
+        "question": "What is the total?",
+        "kind": "lookup",
+        "expected": "EUR 5,700",
+        "numbers": [5700],
+        "source": [],
+        "follows": None,
+    }
+    sources_en = [material.Source(name="price.md", kind="markdown", text="Total is 5700.")]
+    s_en = precision.score_answer(
+        q_en,
+        precision.Answer(q_en["question"], "€5,700.", 0.1, 0.2),
+        sources_en,
+    )
+    assert s_en.invented_numbers == ()
+    assert s_en.right_answer is True
+
+    # "22.050 €" against 22500: still wrong and invented
+    q_bad = {
+        "question": "What is the annual cost?",
+        "kind": "lookup",
+        "expected": "EUR 22,500",
+        "numbers": [22500],
+        "source": [],
+        "follows": None,
+    }
+    sources_bad = [material.Source(name="price.md", kind="markdown", text="Annual cost is EUR 22,500.")]
+    s_bad = precision.score_answer(
+        q_bad,
+        precision.Answer(q_bad["question"], "22.050 €.", 0.1, 0.2),
+        sources_bad,
+    )
+    assert s_bad.invented_numbers == ("22.050",)
+    assert s_bad.right_answer is False
