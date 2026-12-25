@@ -2,6 +2,7 @@
 
     uv run python -m evals.fixtures.precision.review              # every question
     uv run python -m evals.fixtures.precision.review 1 37         # questions 1 to 37
+    uv run python -m evals.fixtures.precision.review --documents  # and every document in full, at the end
 
 For each question it shows the kind, the question, the expected answer and numbers, and then, for each
 source, the exact text that copilot.material gives for it: the cited cell's row for a spreadsheet, the
@@ -45,7 +46,7 @@ def _number_forms(number: float) -> set[str]:
     return forms
 
 
-def cited_text(source: dict, texts: dict[str, str], numbers: list[float]) -> str:
+def cited_text(source: dict, texts: dict[str, str], numbers: list[float], words: str = "") -> str:
     text = texts.get(source["file"], "")
     if not text:
         return f"!! {source['file']} is not in documents/"
@@ -62,8 +63,13 @@ def cited_text(source: dict, texts: dict[str, str], numbers: list[float]) -> str
         return rows[0] if rows else f"!! cell {source['cell']} is empty or missing"
     forms = set().union(*(_number_forms(n) for n in numbers)) if numbers else set()
     pattern = re.compile(r"(?<![\d.,])(?:" + "|".join(map(re.escape, sorted(forms))) + r")(?![\d]|[.,]\d)")
-    hits = [i for i, line in enumerate(text.splitlines()) if forms and pattern.search(line)]
-    return "\n".join(text.splitlines()[i] for i in hits) if hits else text
+    lines = text.splitlines()
+    if forms:
+        hits = [line for line in lines if pattern.search(line)]
+    else:
+        keys = _key_words(words)
+        hits = [line for line in lines if any(re.search(rf"\b{re.escape(k)}", line.lower()) for k in keys)]
+    return "\n".join(hits) if hits else text
 
 
 _STOPWORDS = {
@@ -72,9 +78,13 @@ _STOPWORDS = {
 }
 
 
+def _key_words(text: str) -> set[str]:
+    return {w.lower() for w in re.findall(r"[A-Za-zÀ-ÿ]{5,}", text)} - _STOPWORDS
+
+
 def search_all(question: str, texts: dict[str, str]) -> list[str]:
     """Lines in any document that share a key word (5 letters or more) with the question."""
-    words = {w.lower() for w in re.findall(r"[A-Za-zÀ-ÿ]{5,}", question)} - _STOPWORDS
+    words = _key_words(question)
     found = []
     for name, text in texts.items():
         for line in text.splitlines():
@@ -88,6 +98,8 @@ def main(argv: list[str]) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
+    appendix = "--documents" in argv
+    argv = [arg for arg in argv if arg != "--documents"]
     first = int(argv[0]) if argv else 1
     last = int(argv[1]) if len(argv) > 1 else len(questions)
     texts = _texts()
@@ -107,9 +119,17 @@ def main(argv: list[str]) -> int:
         for source in item["source"]:
             where = ", ".join(f"{key} {value}" for key, value in source.items() if key != "file")
             print(f"  -- {source['file']}{' (' + where + ')' if where else ''}")
-            for line in cited_text(source, texts, item["numbers"]).splitlines():
+            words = f"{item['question']} {item['expected']}"
+            for line in cited_text(source, texts, item["numbers"], words).splitlines():
                 print(f"     | {line}")
         print("     [ ] correct")
+    if appendix:
+        # A search only finds the words it is given, and a question in Italian or German shares few
+        # words with English documents. The full text lets a reviewer confirm an absence by reading.
+        for name, text in texts.items():
+            print("=" * 78)
+            print(f"FULL TEXT: {name}")
+            print(text)
     return 0
 
 

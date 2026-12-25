@@ -250,8 +250,8 @@
     "follows": null
   },
   {
-    "question": "How much interest is due on a EUR 10,000 invoice paid one month late?",
-    "expected": "EUR 150: late payments carry 1.5% per month on the overdue amount.",
+    "question": "How much interest is due on a EUR 10,000 invoice paid one month after its due date?",
+    "expected": "EUR 150: simple interest of 1.5% per month on the overdue amount, counted from the due date.",
     "numbers": [
       150
     ],
@@ -641,5 +641,457 @@
     ],
     "kind": "near_miss",
     "follows": null
+  },
+  {
+    "question": "Gibt es einen Rabatt für Schulen oder Universitäten?",
+    "expected": "Die Dokumente erwähnen keinen Rabatt für Schulen oder Universitäten.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "Welche Garantie gilt für die Relay-Software?",
+    "expected": "Die Dokumente nennen keine Garantie für die Relay-Software; Garantien stehen nur für die Geräte im Produktblatt.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "Qual è il prezzo del piano Team in dollari?",
+    "expected": "I documenti indicano i prezzi solo in euro, non in dollari.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "Esiste un'app mobile per Relay?",
+    "expected": "I documenti non parlano di un'app mobile per Relay.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "What is the maximum number of seats on one contract?",
+    "expected": "The documents don't give a maximum; the highest volume band is 250 seats or more.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "Wie schwer ist die Relay Room Plus?",
+    "expected": "1,6 kg (die Relay Room wiegt 1,2 kg).",
+    "numbers": [
+      1.6
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "Quanti microfoni ha la Relay Room?",
+    "expected": "4 microfoni (la Relay Room Plus ne ha 6).",
+    "numbers": [
+      4
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "Wie schnell antwortet der Support beim Starter-Plan zum ersten Mal?",
+    "expected": "Innerhalb von 2 Werktagen (Team: 1 Werktag, Business: 4 Stunden).",
+    "numbers": [
+      2
+    ],
+    "source": [
+      {
+        "file": "terms.txt"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "Per quante persone è consigliata la Relay Room Plus?",
+    "expected": "Fino a 16 persone (la Relay Room fino a 8).",
+    "numbers": [
+      16
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "What service credit applies if monthly uptime is exactly 99.0%?",
+    "expected": "10% of that month's fee: 99.0% is in the band from 99.0% up to but not including 99.9%, not the 25% band below 99.0%.",
+    "numbers": [
+      10
+    ],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 3
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "How many days after the agreement ends can the customer export its data?",
+    "expected": "30 days.",
+    "numbers": [
+      30
+    ],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 2
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Where is customer data stored?",
+    "expected": "In the European Union (Frankfurt and Dublin).",
+    "numbers": [],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 2
+      },
+      {
+        "file": "terms.txt"
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Welche Kamera hat die Relay Room Plus?",
+    "expected": "4K mit 120 Grad Sichtfeld.",
+    "numbers": [
+      120
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Until what time must devices be ordered to ship the same day?",
+    "expected": "12:00 CET on a working day.",
+    "numbers": [
+      12
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "What do 250 Business seats cost per month?",
+    "expected": "EUR 16,787.50 a month: 250 seats reach the 15% band, so EUR 67.15 per seat instead of EUR 79.",
+    "numbers": [
+      16787.5,
+      67.15
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B4"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "What do 99 Team seats cost per month?",
+    "expected": "EUR 4,455 a month: 99 seats are below the 100-seat band, so no discount: 99 × EUR 45.",
+    "numbers": [
+      4455
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B2"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "Quanto costano 500 GB di spazio extra al mese?",
+    "expected": "25 euro al mese: 5 blocchi da 100 GB × 5 euro.",
+    "numbers": [
+      25
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B2"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "Wie viel Zinsen fallen auf eine Rechnung über 2.400 EUR an, die zwei Monate nach Fälligkeit bezahlt wird?",
+    "expected": "72 EUR: einfache Zinsen von 1,5 % pro Monat ab Fälligkeit, also 36 EUR pro Monat, für zwei Monate 72 EUR (ohne Zinseszins).",
+    "numbers": [
+      72
+    ],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 2
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "What do 20 Starter seats cost over a year if paid monthly?",
+    "expected": "EUR 4,560: 20 seats × EUR 19 × 12 months (paying yearly instead would cost 10 months).",
+    "numbers": [
+      4560
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B6"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "How much does the Starter plan cost per seat per month?",
+    "expected": "EUR 19 on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 17.",
+    "numbers": [
+      19,
+      17
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B6"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B6"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "Quanto spazio di archiviazione per posto include il piano Team?",
+    "expected": "100 GB per posto nel listino 2026, in vigore dal 1° marzo 2026; il listino 2025, in vigore dal 1° febbraio 2025, indicava 50 GB.",
+    "numbers": [
+      100,
+      50
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "C7"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "C7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "What does extra storage cost?",
+    "expected": "EUR 5 per 100 GB per month on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 6.",
+    "numbers": [
+      5,
+      6
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "And if they pay yearly?",
+    "expected": "EUR 167,875 a year: EUR 16,787.50 × 10 months.",
+    "numbers": [
+      167875
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B4"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B10"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "What do 250 Business seats cost per month?"
+  },
+  {
+    "question": "And with one seat fewer?",
+    "expected": "EUR 177,039 a year, more than for 250 seats: 249 seats fall back to the 10% band, EUR 71.10 per seat, × 249 × 10 months.",
+    "numbers": [
+      177039,
+      71.1
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B3"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B10"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "And if they pay yearly?"
+  },
+  {
+    "question": "Und die normale Relay Room?",
+    "expected": "1080p mit 90 Grad Sichtfeld.",
+    "numbers": [
+      1080,
+      90
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Welche Kamera hat die Relay Room Plus?"
+  },
+  {
+    "question": "E per 1.500 GB?",
+    "expected": "75 euro al mese: 15 blocchi da 100 GB × 5 euro.",
+    "numbers": [
+      75
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B2"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Quanto costano 500 GB di spazio extra al mese?"
+  },
+  {
+    "question": "And on a Saturday?",
+    "expected": "Same-day shipping is only promised for orders on a working day; the documents don't say when a Saturday order ships.",
+    "numbers": [],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Until what time must devices be ordered to ship the same day?"
   }
 ]

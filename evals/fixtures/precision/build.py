@@ -119,7 +119,8 @@ AGREEMENT_PAGES = [
     [
         "3. Payment",
         "3.1 Invoices are payable within 30 days of the invoice date.",
-        "3.2 Late payments carry interest of 1.5% per month on the overdue amount.",
+        "3.2 Late payments carry simple interest of 1.5% per month on the overdue",
+        "amount, counted from the due date. Interest is not compounded.",
         "3.3 If an invoice is more than 45 days overdue, Halden Systems may suspend",
         "the service after 10 days written notice.",
         "3.4 Annual plans are invoiced in advance; monthly plans on the first day",
