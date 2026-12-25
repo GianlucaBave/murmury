@@ -1093,5 +1093,512 @@
     ],
     "kind": "follow_up",
     "follows": "Until what time must devices be ordered to ship the same day?"
+  },
+  {
+    "question": "Which plan includes single sign-on?",
+    "expected": "Only the Business plan includes single sign-on (SAML).",
+    "numbers": [],
+    "source": [
+      {
+        "file": "terms.txt"
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Can seats be removed during the term?",
+    "expected": "No. Seats can only be removed at renewal.",
+    "numbers": [],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 1
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Dopo quanti giorni vengono cancellati i dati dopo la chiusura dell'account?",
+    "expected": "Dopo 90 giorni dalla chiusura dell'account tutti i dati vengono cancellati.",
+    "numbers": [
+      90
+    ],
+    "source": [
+      {
+        "file": "terms.txt"
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "Welches Recht gilt für den Vertrag?",
+    "expected": "Der Vertrag unterliegt irischem Recht.",
+    "numbers": [],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 3
+      }
+    ],
+    "kind": "lookup",
+    "follows": null
+  },
+  {
+    "question": "A Team customer has 40 seats and uses 60,000 transcription minutes in a month. What do the extra minutes cost?",
+    "expected": "EUR 144: 40 seats include 40 × 1,200 = 48,000 minutes, so 12,000 extra minutes × EUR 0.012.",
+    "numbers": [
+      144,
+      48000
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B5"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B6"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "A customer has paid EUR 3,600 every month for the past year. What is the most they could claim under the liability cap?",
+    "expected": "EUR 43,200: liability is capped at the fees paid in the 12 months before the claim, 12 × EUR 3,600.",
+    "numbers": [
+      43200
+    ],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 3
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "Quanto costano 12 Relay Room ordinate insieme?",
+    "expected": "7.617,60 euro: 12 dispositivi dello stesso modello hanno l'8% di sconto, quindi 634,80 euro ciascuno invece di 690.",
+    "numbers": [
+      7617.6,
+      634.8
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "Was kosten 150 Team-Plätze für ein Jahr bei jährlicher Zahlung?",
+    "expected": "60.750 EUR: 150 Plätze erhalten 10 % Rabatt, also 40,50 EUR pro Platz und Monat, × 150 × 10 Monate.",
+    "numbers": [
+      60750,
+      40.5
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B3"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B10"
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "A Business customer with 50 seats on monthly billing had 94% uptime last month. How much service credit do they get?",
+    "expected": "EUR 1,975: the monthly fee is 50 × EUR 79 = EUR 3,950 (no volume discount below 100 seats), and uptime below 95.0% earns a 50% credit.",
+    "numbers": [
+      1975,
+      3950
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B2"
+      },
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 3
+      }
+    ],
+    "kind": "calculation",
+    "follows": null
+  },
+  {
+    "question": "Kann man Relay Room Geräte mieten statt kaufen?",
+    "expected": "Die Dokumente erwähnen keine Miete; die Geräte werden nur mit Kaufpreis angegeben.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "C'è uno sconto per chi paga tre anni in anticipo?",
+    "expected": "I documenti non prevedono sconti per pagamenti pluriennali; parlano solo del pagamento annuale.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "What does a replacement camera for the Relay Room cost?",
+    "expected": "The documents don't list replacement parts or their prices.",
+    "numbers": [],
+    "source": [],
+    "kind": "not_in_docs",
+    "follows": null
+  },
+  {
+    "question": "What does a Business seat cost per month?",
+    "expected": "EUR 79 on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 72.",
+    "numbers": [
+      79,
+      72
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "Wie schnell antwortet der Support beim Business-Plan laut Preisliste?",
+    "expected": "Laut Preisliste 2026, gültig ab 1. März 2026, mit einer Antwort innerhalb von 4 Stunden; die ältere Preisliste 2025, gültig ab 1. Februar 2025, nannte 8 Stunden.",
+    "numbers": [
+      4,
+      8
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "D8"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "D8"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "What do 10 Team seats cost per month?",
+    "expected": "EUR 450 a month on the 2026 price list, effective from 1 March 2026 (10 × EUR 45); the older 2025 price list, effective from 1 February 2025, gave EUR 390 (10 × EUR 39).",
+    "numbers": [
+      450,
+      390
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "Quanto costa un anno di piano Team per 10 posti con pagamento annuale?",
+    "expected": "4.500 euro con il listino 2026, in vigore dal 1° marzo 2026 (10 × 45 × 10 mesi); il listino 2025, in vigore dal 1° febbraio 2025, dava 4.290 euro (10 × 39 × 11 mesi).",
+    "numbers": [
+      4500,
+      4290
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B10"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B10"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "What do 100 Starter seats cost per month?",
+    "expected": "EUR 1,710 a month on the 2026 price list, effective from 1 March 2026 (100 × EUR 19 less 10%); the older 2025 price list, effective from 1 February 2025, gave EUR 1,530 (100 × EUR 17 less 10%).",
+    "numbers": [
+      1710,
+      1530
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B6"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B3"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B6"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B3"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      },
+      {
+        "file": "price-list-2025.xlsx",
+        "sheet": "Plans",
+        "cell": "B2"
+      }
+    ],
+    "kind": "conflict",
+    "follows": null
+  },
+  {
+    "question": "Wie viel Leistung braucht die Relay Room?",
+    "expected": "15 W über USB-C (die Relay Room Plus braucht 30 W).",
+    "numbers": [
+      15
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "Qual è il raggio di captazione della voce della Relay Room Plus?",
+    "expected": "8 metri (la Relay Room arriva a 5 metri).",
+    "numbers": [
+      8
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "How much does the Relay Room Plus cost?",
+    "expected": "EUR 890 per device (the Relay Room is EUR 690; the EUR 1.140 Italian price includes a setup visit).",
+    "numbers": [
+      890
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "How long is the warranty on the Relay Room?",
+    "expected": "2 years (the Relay Room Plus has 3 years).",
+    "numbers": [
+      2
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "near_miss",
+    "follows": null
+  },
+  {
+    "question": "And if they had 50 seats instead?",
+    "expected": "Nothing extra: 50 seats include 50 × 1,200 = 60,000 minutes, exactly what they used.",
+    "numbers": [
+      0,
+      60000
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B5"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Add-ons",
+        "cell": "B6"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "A Team customer has 40 seats and uses 60,000 transcription minutes in a month. What do the extra minutes cost?"
+  },
+  {
+    "question": "And can seats be added?",
+    "expected": "Yes, at any time, at the price of the current price list.",
+    "numbers": [],
+    "source": [
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 1
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Can seats be removed during the term?"
+  },
+  {
+    "question": "E se ne ordinano solo 9?",
+    "expected": "6.210 euro: con 9 dispositivi non c'è sconto, 9 × 690 euro.",
+    "numbers": [
+      6210
+    ],
+    "source": [
+      {
+        "file": "product-sheet.docx"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Quanto costano 12 Relay Room ordinate insieme?"
+  },
+  {
+    "question": "Und bei monatlicher Zahlung, wie viel pro Monat?",
+    "expected": "6.075 EUR pro Monat: 150 × 40,50 EUR.",
+    "numbers": [
+      6075
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B7"
+      },
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Volume discounts",
+        "cell": "B3"
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "Was kosten 150 Team-Plätze für ein Jahr bei jährlicher Zahlung?"
+  },
+  {
+    "question": "And if uptime had been 96%?",
+    "expected": "EUR 987.50: 96% is in the band from 95.0% up to but not including 99.0%, a 25% credit on EUR 3,950.",
+    "numbers": [
+      987.5
+    ],
+    "source": [
+      {
+        "file": "price-list-2026.xlsx",
+        "sheet": "Plans",
+        "cell": "B8"
+      },
+      {
+        "file": "master-services-agreement.pdf",
+        "page": 3
+      }
+    ],
+    "kind": "follow_up",
+    "follows": "A Business customer with 50 seats on monthly billing had 94% uptime last month. How much service credit do they get?"
   }
 ]
