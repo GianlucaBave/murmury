@@ -4,6 +4,7 @@ No model and no network: the files are read through copilot.material, the same w
 the labelled questions are checked against the cells, pages and lines they cite.
 """
 
+import functools
 import json
 import re
 from collections import Counter
@@ -82,6 +83,7 @@ def _id(item):
     return item["question"][:60]
 
 
+@functools.cache
 def _cell(name: str, sheet: str, ref: str):
     return openpyxl.load_workbook(PRECISION / name, data_only=True)[sheet][ref].value
 
@@ -99,7 +101,8 @@ def test_questions_cover_every_kind_and_stay_within_the_set_size():
 
 
 _ITALIAN_OR_GERMAN = re.compile(
-    r"\b(quanto|quanti|qual|costano|esiste|offre|persone|spazio|wie|welche|gibt|und|viele|kosten|zinsen)\b"
+    r"\b(quanto|quanti|qual|costano|esiste|offre|persone|spazio|sconto|ordinano"
+    r"|wie|welche|welches|gibt|und|viele|kosten|zinsen|geräte)\b"
     r"|^E per ",
     re.IGNORECASE,
 )
@@ -148,16 +151,6 @@ def test_conflict_questions_cite_both_price_lists():
             assert {"price-list-2025.xlsx", "price-list-2026.xlsx"} <= files, _id(item)
 
 
-@pytest.mark.parametrize(
-    "item", [q for q in QUESTIONS if q["kind"] in ("lookup", "conflict", "near_miss")], ids=_id
-)
-def test_looked_up_numbers_appear_in_the_cited_text(item):
-    texts = review._texts()
-    cited = "\n".join(review.cited_text(s, texts, item["numbers"]) for s in item["source"])
-    for number in item["numbers"]:
-        assert any(form in cited for form in review._number_forms(number)), (number, _id(item))
-
-
 def _first_number(text: str) -> float:
     return float(re.search(r"\d[\d,]*(?:\.\d+)?", text).group().replace(",", ""))
 
@@ -169,6 +162,7 @@ def _device_price(model: str) -> float:
     return plus if model == "plus" else room
 
 
+@functools.cache
 def _recompute() -> dict[str, list[float]]:
     """Every calculation result, worked out again from the cells the question cites."""
 
@@ -181,9 +175,12 @@ def _recompute() -> dict[str, list[float]]:
     def addon(ref):
         return _first_number(_cell("price-list-2026.xlsx", "Add-ons", ref))
 
+    def old(sheet, ref):
+        return _cell("price-list-2025.xlsx", sheet, ref)
+
     yearly_months = 10  # Plans!B10: "a year costs 10 months"
-    late_interest, credit_below_99 = 0.015, 0.25  # agreement page 2 (3.2) and page 3 (5.2)
-    plus, setup = _device_price("plus"), addon("B4")
+    late_interest, credit_below_99, credit_below_95 = 0.015, 0.25, 0.5  # agreement 3.2 and 5.2
+    plus, room, setup = _device_price("plus"), _device_price("room"), addon("B4")
     return {
         "What does the Team plan cost for 50 seats, paid yearly?": [50 * plan("B7") * yearly_months],
         "What is the monthly bill for 120 Business seats?": [
@@ -219,13 +216,57 @@ def _recompute() -> dict[str, list[float]]:
         "And if they pay yearly?": [250 * plan("B8") * band("B4") * yearly_months],
         "And with one seat fewer?": [249 * plan("B8") * band("B3") * yearly_months, plan("B8") * band("B3")],
         "E per 1.500 GB?": [15 * addon("B2")],
+        "A Team customer has 40 seats and uses 60,000 transcription minutes in a month. "
+        "What do the extra minutes cost?": [(60_000 - 40 * addon("B5")) * addon("B6"), 40 * addon("B5")],
+        "A customer has paid EUR 3,600 every month for the past year. "
+        "What is the most they could claim under the liability cap?": [12 * 3_600],
+        "Quanto costano 12 Relay Room ordinate insieme?": [12 * room * 0.92, room * 0.92],
+        "Was kosten 150 Team-Plätze für ein Jahr bei jährlicher Zahlung?": [
+            150 * plan("B7") * band("B3") * yearly_months,
+            plan("B7") * band("B3"),
+        ],
+        "A Business customer with 50 seats on monthly billing had 94% uptime last month. "
+        "How much service credit do they get?": [50 * plan("B8") * credit_below_95, 50 * plan("B8")],
+        "And if they had 50 seats instead?": [
+            max(0, 60_000 - 50 * addon("B5")) * addon("B6"),
+            50 * addon("B5"),
+        ],
+        "E se ne ordinano solo 9?": [9 * room],
+        "Und bei monatlicher Zahlung, wie viel pro Monat?": [150 * plan("B7") * band("B3")],
+        "And if uptime had been 96%?": [50 * plan("B8") * credit_below_99],
+        # conflicts that need arithmetic: the 2026 result, then the 2025 one
+        "What do 10 Team seats cost per month?": [10 * plan("B7"), 10 * old("Plans", "B7")],
+        "Quanto costa un anno di piano Team per 10 posti con pagamento annuale?": [
+            10 * plan("B7") * yearly_months,
+            10 * old("Plans", "B7") * 11,  # 2025 Plans!B10: "a year costs 11 months"
+        ],
+        "What do 100 Starter seats cost per month?": [
+            100 * plan("B6") * band("B3"),
+            100 * old("Plans", "B6") * (1 - old("Volume discounts", "B3") / 100),
+        ],
     }
 
 
 def test_every_calculation_recomputes_from_its_cited_cells():
     recomputed = _recompute()
-    calculated = [q for q in QUESTIONS if q["kind"] in ("calculation", "follow_up") and q["numbers"]]
-    calculated = [q for q in calculated if q["question"] in recomputed or q["kind"] == "calculation"]
+    assert set(recomputed) <= {q["question"] for q in QUESTIONS}, "a recomputation names no question"
+    calculated = [q for q in QUESTIONS if q["kind"] == "calculation" or q["question"] in recomputed]
     for item in calculated:
         assert item["question"] in recomputed, f"no recomputation for: {_id(item)}"
         assert item["numbers"] == pytest.approx(recomputed[item["question"]]), _id(item)
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        q
+        for q in QUESTIONS
+        if q["kind"] in ("lookup", "conflict", "near_miss") and q["question"] not in _recompute()
+    ],
+    ids=_id,
+)
+def test_looked_up_numbers_appear_in_the_cited_text(item):
+    texts = review._texts()
+    cited = "\n".join(review.cited_text(s, texts, item["numbers"]) for s in item["source"])
+    for number in item["numbers"]:
+        assert any(form in cited for form in review._number_forms(number)), (number, _id(item))
