@@ -98,9 +98,17 @@ def test_questions_cover_every_kind_and_stay_within_the_set_size():
     assert len({item["question"] for item in QUESTIONS}) == len(QUESTIONS)
 
 
-def test_some_questions_are_in_italian_or_german():
-    marker = re.compile(r"\b(quanto|offre|viele|kosten)\b", re.IGNORECASE)
-    assert sum(bool(marker.search(item["question"])) for item in QUESTIONS) >= 4
+_ITALIAN_OR_GERMAN = re.compile(
+    r"\b(quanto|quanti|qual|costano|esiste|offre|persone|spazio|wie|welche|gibt|und|viele|kosten|zinsen)\b"
+    r"|^E per ",
+    re.IGNORECASE,
+)
+
+
+def test_italian_and_german_questions_span_the_kinds():
+    foreign = [item for item in QUESTIONS if _ITALIAN_OR_GERMAN.search(item["question"])]
+    assert len(foreign) >= len(QUESTIONS) // 4
+    assert {item["kind"] for item in foreign} == set(KINDS)
 
 
 def test_follow_ups_point_to_an_earlier_question():
@@ -192,11 +200,25 @@ def _recompute() -> dict[str, list[float]]:
             100 * plan("B7") * band("B3") * credit_below_99,
             100 * plan("B7") * band("B3"),
         ],
-        "How much interest is due on a EUR 10,000 invoice paid one month late?": [10_000 * late_interest],
+        "How much interest is due on a EUR 10,000 invoice paid one month after its due date?": [
+            10_000 * late_interest
+        ],
         "Was kosten 2.000 zusätzliche Transkriptionsminuten?": [2_000 * addon("B6")],
         "And for 80 seats?": [80 * plan("B7") * yearly_months],
         "And if they pay monthly instead, what is the monthly bill?": [80 * plan("B7")],
         "What if they order 10 of them instead?": [10 * (plus * 0.92 + setup), plus * 0.92],
+        "What do 250 Business seats cost per month?": [
+            250 * plan("B8") * band("B4"),
+            plan("B8") * band("B4"),
+        ],
+        "What do 99 Team seats cost per month?": [99 * plan("B7") * band("B2")],
+        "Quanto costano 500 GB di spazio extra al mese?": [5 * addon("B2")],
+        "Wie viel Zinsen fallen auf eine Rechnung über 2.400 EUR an, "
+        "die zwei Monate nach Fälligkeit bezahlt wird?": [2_400 * late_interest * 2],
+        "What do 20 Starter seats cost over a year if paid monthly?": [20 * plan("B6") * 12],
+        "And if they pay yearly?": [250 * plan("B8") * band("B4") * yearly_months],
+        "And with one seat fewer?": [249 * plan("B8") * band("B3") * yearly_months, plan("B8") * band("B3")],
+        "E per 1.500 GB?": [15 * addon("B2")],
     }
 
 

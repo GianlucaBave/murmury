@@ -34,12 +34,13 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Length 606 >>
+<< /Length 676 >>
 stream
 BT /F1 11 Tf 14 TL 72 740 Td
 (3. Payment) Tj T*
 (3.1 Invoices are payable within 30 days of the invoice date.) Tj T*
-(3.2 Late payments carry interest of 1.5% per month on the overdue amount.) Tj T*
+(3.2 Late payments carry simple interest of 1.5% per month on the overdue) Tj T*
+(amount, counted from the due date. Interest is not compounded.) Tj T*
 (3.3 If an invoice is more than 45 days overdue, Halden Systems may suspend) Tj T*
 (the service after 10 days written notice.) Tj T*
 (3.4 Annual plans are invoiced in advance; monthly plans on the first day) Tj T*
@@ -85,10 +86,10 @@ xref
 0000000323 00000 n 
 0000000989 00000 n 
 0000001115 00000 n 
-0000001772 00000 n 
-0000001898 00000 n 
+0000001842 00000 n 
+0000001968 00000 n 
 trailer
 << /Size 10 /Root 1 0 R >>
 startxref
-2731
+2801
 %%EOF
