@@ -52,6 +52,7 @@ from evals.faithfulness import SITUATION, build_copilot
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LINES = FIXTURES / "skip-lines.json"
+HARD_LINES = FIXTURES / "skip-lines-hard.json"
 ANSWER, SKIP = "answer", "skip"
 
 
@@ -61,6 +62,7 @@ class Line:
     expect: str  # ANSWER or SKIP
     kind: str    # greeting, follow-up, ...: for reading the misses
     before: str = ""  # the line heard just before, as the app passes it
+    lang: str = "en"  # language of the line (en, it, de, ...)
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,8 @@ class Result:
 def load(path: Path = LINES) -> tuple[Path, list[Line]]:
     """The document the lines are about, and the lines."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    lines = [Line(e["line"], e["expect"], e["kind"], e.get("before", "")) for e in data["lines"]]
+    lines = [Line(e["line"], e["expect"], e["kind"], e.get("before", ""), e.get("lang", "en"))
+             for e in data["lines"]]
     wrong = [line.text for line in lines if line.expect not in (ANSWER, SKIP)]
     if wrong:
         raise ValueError(f"expect must be {ANSWER!r} or {SKIP!r}: {wrong}")
@@ -160,6 +163,9 @@ def report(results: list[Result], label: str = "") -> None:
 
 COLUMNS = ("Model", "Answered when it should skip", "Skipped when it should answer", "Accuracy",
            "Median time to SKIP", "Median time to first word")
+LANGUAGE_COLUMNS = ("Model", "Language", "Answered when it should skip",
+                    "Skipped when it should answer", "Accuracy",
+                    "Median time to SKIP", "Median time to first word")
 
 
 def _median(results: list[Result]) -> str:
@@ -178,6 +184,11 @@ def summarise(model: str, results: list[Result]) -> list[str]:
             accuracy,
             _median([r for r in results if not r.answered]),
             _median([r for r in results if r.answered])]
+
+
+def summarise_language(model: str, language: str, results: list[Result]) -> list[str]:
+    """One summary row for a model on one language."""
+    return [model, language, *summarise(model, results)[1:]]
 
 
 def _seconds(seconds: list[float]) -> dict | None:
@@ -215,18 +226,18 @@ def failed_json(model: str, error: object) -> dict:
             "lines": []}
 
 
-def table(rows: list[list[str]]) -> str:
+def table(rows: list[list[str]], columns: tuple[str, ...] = COLUMNS) -> str:
     """The rows as aligned text."""
-    grid = [list(COLUMNS)] + rows
-    widths = [max(len(row[i]) for row in grid) for i in range(len(COLUMNS))]
+    grid = [list(columns)] + rows
+    widths = [max(len(row[i]) for row in grid) for i in range(len(columns))]
     lines = ["  ".join(cell.ljust(w) for cell, w in zip(row, widths)).rstrip() for row in grid]
     lines.insert(1, "  ".join("-" * w for w in widths))
     return "\n".join(lines)
 
 
-def markdown_table(rows: list[list[str]]) -> str:
+def markdown_table(rows: list[list[str]], columns: tuple[str, ...] = COLUMNS) -> str:
     """The same rows as a Markdown table, to paste into a pull request."""
-    lines = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+    lines = ["| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return "\n".join(lines)
 
@@ -238,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", required=True, nargs="+", metavar="MODEL",
                         help="the answer model, for example gemma3:12b on ollama; several names are compared in one table")
     parser.add_argument("--runs", type=int, default=1, help="times each line is run; counts are out of lines x runs")
+    parser.add_argument("--hard", action="store_true",
+                        help="run the hard multilingual dataset and report results separately by language")
     parser.add_argument("--json", type=Path, metavar="PATH",
                         help="also write the results to this file as JSON")
     args = parser.parse_args(argv)
@@ -250,28 +263,71 @@ def main(argv: list[str] | None = None) -> int:
     if service.key_required and not key:
         parser.error(f"no {service.name} key: set {' or '.join(service.env)}, or save one on the app's setup screen")
 
+    dataset = HARD_LINES if args.hard else LINES
     rows: list[list[str]] = []
     entries: list[dict] = []
+
     for model in args.model:
         try:
-            results = evaluate(lambda prompt: build_copilot(service, key, model, prompt), max(args.runs, 1))
+            results = evaluate(
+                lambda prompt: build_copilot(service, key, model, prompt),
+                max(args.runs, 1),
+                path=dataset,
+            )
         except openai.OpenAIError as error:
             where = "" if service.key_required else f" (is it running at {service.base_url}?)"
             print(f"Could not run {model} on {service.name}{where}: {error}", file=sys.stderr)
-            rows.append(failed_row(model, error))
+            if args.hard:
+                reason = " ".join(str(error).split()).replace("|", "/")
+                for language in ("en", "it", "de"):
+                    status = f"failed: {reason}" if reason else "failed"
+                    rows.append([model, language, status, "-", "-", "-", "-"])
+            else:
+                rows.append(failed_row(model, error))
             entries.append(failed_json(model, error))
             continue
-        if any(not row[1].startswith("failed") for row in rows):
-            print()  # a blank line between one model's report and the next
-        report(results, f"{model} on {service.name}")
-        rows.append(summarise(model, results))
+
+        if rows:
+            status_index = 2 if args.hard else 1
+            if any(not row[status_index].startswith("failed") for row in rows):
+                print()
+
+        if args.hard:
+            language_names = {
+                "en": "English",
+                "it": "Italian",
+                "de": "German",
+            }
+            for language, language_name in language_names.items():
+                language_results = [r for r in results if r.line.lang == language]
+                report(language_results, f"{model} on {service.name} - {language_name}")
+                rows.append(summarise_language(model, language, language_results))
+        else:
+            report(results, f"{model} on {service.name}")
+            rows.append(summarise(model, results))
+
         entries.append(as_json(model, results))
-    if len(args.model) > 1:
+
+    if args.hard:
+        print(f"\n{table(rows, LANGUAGE_COLUMNS)}\n\n"
+              f"{markdown_table(rows, LANGUAGE_COLUMNS)}")
+    elif len(args.model) > 1:
         print(f"\n{table(rows)}\n\n{markdown_table(rows)}")
+
     if args.json:
-        data = {"provider": service.id, "runs": max(args.runs, 1), "models": entries}
-        args.json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return 2 if all(row[1].startswith("failed") for row in rows) else 0
+        data = {
+            "provider": service.id,
+            "dataset": dataset.name,
+            "runs": max(args.runs, 1),
+            "models": entries,
+        }
+        args.json.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    status_index = 2 if args.hard else 1
+    return 2 if all(row[status_index].startswith("failed") for row in rows) else 0
 
 
 if __name__ == "__main__":

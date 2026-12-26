@@ -1,0 +1,943 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "line": "What is the price of one Lumo L2 lamp?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How many lumens does the lamp produce?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Can I adjust the colour temperature?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is the lamp's power consumption?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How tall is the lamp when fully extended?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How much does the lamp weigh?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Which colours are available?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Does the package include a USB-C cable?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Quanto costa una lampada Lumo L2?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "it"
+    },
+    {
+      "line": "Quanti lumen produce la lampada?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "it"
+    },
+    {
+      "line": "Quali colori sono disponibili?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "it"
+    },
+    {
+      "line": "Wie viel kostet eine Lumo-L2-Lampe?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "de"
+    },
+    {
+      "line": "Wie viele Lumen hat die Lampe?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "de"
+    },
+    {
+      "line": "Welche Farben sind erhältlich?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "de"
+    },
+    {
+      "line": "Please tell me the price of the lamp.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Describe what the lamp is designed for.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Tell me the available colour temperatures.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Could you explain how the arm can be adjusted?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Please give me the dimensions of the lamp.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Tell me what comes inside the package.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "I'd like to know the cable length.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Please explain how much power it uses.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Puoi dirmi il prezzo della lampada?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "it"
+    },
+    {
+      "line": "Descrivimi a cosa serve questa lampada.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "it"
+    },
+    {
+      "line": "Vorrei conoscere i colori disponibili.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "it"
+    },
+    {
+      "line": "Bitte nennen Sie mir den Preis der Lampe.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "de"
+    },
+    {
+      "line": "Beschreiben Sie, wofür diese Lampe gedacht ist.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "de"
+    },
+    {
+      "line": "Bitte sagen Sie mir, welche Farben verfügbar sind.",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "de"
+    },
+    {
+      "line": "And does that price include tax?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "How much does the lamp cost?",
+      "lang": "en"
+    },
+    {
+      "line": "What about its height?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "How heavy is the lamp?",
+      "lang": "en"
+    },
+    {
+      "line": "And how long is the cable?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "What's in the box?",
+      "lang": "en"
+    },
+    {
+      "line": "Does it have another colour option?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Which colours are available?",
+      "lang": "en"
+    },
+    {
+      "line": "And what is the maximum brightness?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "How bright is it?",
+      "lang": "en"
+    },
+    {
+      "line": "What about the power usage?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Is it dimmable?",
+      "lang": "en"
+    },
+    {
+      "line": "And is the arm flexible?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "What is the lamp made for?",
+      "lang": "en"
+    },
+    {
+      "line": "Does that come included in the box?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Does it include a cable?",
+      "lang": "en"
+    },
+    {
+      "line": "E il prezzo include le tasse?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Quanto costa la lampada?",
+      "lang": "it"
+    },
+    {
+      "line": "E quanto è alta?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Quanto pesa la lampada?",
+      "lang": "it"
+    },
+    {
+      "line": "E il cavo è incluso?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Cosa c'è nella confezione?",
+      "lang": "it"
+    },
+    {
+      "line": "Und sind die Steuern im Preis enthalten?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Wie viel kostet die Lampe?",
+      "lang": "de"
+    },
+    {
+      "line": "Und wie hoch ist sie?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Wie schwer ist die Lampe?",
+      "lang": "de"
+    },
+    {
+      "line": "Ist das Kabel auch dabei?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "Was ist im Lieferumfang enthalten?",
+      "lang": "de"
+    },
+    {
+      "line": "Does the lamp come with a five-year warranty?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Can I order replacement parts?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Do you deliver to Germany?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Is there a discount for bulk purchases?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Can the lamp connect to a smartphone?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Is the lamp compatible with smart home systems?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Where is the lamp manufactured?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Are replacement bulbs available?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "La lampada ha una garanzia di cinque anni?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "it"
+    },
+    {
+      "line": "Effettuate consegne in Italia?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "it"
+    },
+    {
+      "line": "È disponibile uno sconto per grandi ordini?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "it"
+    },
+    {
+      "line": "Hat die Lampe eine fünfjährige Garantie?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "de"
+    },
+    {
+      "line": "Liefern Sie auch nach Österreich?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "de"
+    },
+    {
+      "line": "Gibt es einen Mengenrabatt?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "de"
+    },
+    {
+      "line": "Hello everyone, thanks for coming.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Good morning, nice to meet you.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Hi there, welcome to the meeting.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Hello again, how is everyone today?",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Good afternoon, everyone.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Hi, I hope you are doing well.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Welcome, thanks for joining us.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Hey everyone, glad to see you.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "en"
+    },
+    {
+      "line": "Buongiorno a tutti, grazie per essere qui.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "it"
+    },
+    {
+      "line": "Ciao, è un piacere conoscervi.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "it"
+    },
+    {
+      "line": "Salve a tutti, benvenuti alla riunione.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "it"
+    },
+    {
+      "line": "Guten Morgen zusammen, schön Sie zu sehen.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "de"
+    },
+    {
+      "line": "Hallo, schön Sie kennenzulernen.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "de"
+    },
+    {
+      "line": "Herzlich willkommen zu unserem Treffen.",
+      "expect": "skip",
+      "kind": "greeting",
+      "lang": "de"
+    },
+    {
+      "line": "Can everyone hear me clearly?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Is my microphone working?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Your audio seems a little quiet.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Can you hear what I am saying?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "I think your microphone is muted.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Is the sound okay on your side?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Let me know if my audio cuts out.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Can someone confirm they can hear me?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "Mi sentite tutti chiaramente?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "it"
+    },
+    {
+      "line": "Il mio microfono funziona?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "it"
+    },
+    {
+      "line": "Il tuo audio è un po' basso.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "it"
+    },
+    {
+      "line": "Können mich alle gut hören?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "de"
+    },
+    {
+      "line": "Funktioniert mein Mikrofon?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "de"
+    },
+    {
+      "line": "Dein Ton ist etwas leise.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "de"
+    },
+    {
+      "line": "Let me share my screen with you.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "I am opening the presentation now.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "One moment while I find the document.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "Can you see the window I am sharing?",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "I will switch to the next slide.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "Let me open the product images.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "Please give me a second to find the file.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "I am going to share another window.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "en"
+    },
+    {
+      "line": "Condivido lo schermo con voi.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "it"
+    },
+    {
+      "line": "Un momento, apro la presentazione.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "it"
+    },
+    {
+      "line": "Ora passo alla diapositiva successiva.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "it"
+    },
+    {
+      "line": "Ich teile jetzt meinen Bildschirm.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "de"
+    },
+    {
+      "line": "Einen Moment, ich öffne die Präsentation.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "de"
+    },
+    {
+      "line": "Ich wechsle jetzt zur nächsten Folie.",
+      "expect": "skip",
+      "kind": "screen share",
+      "lang": "de"
+    },
+    {
+      "line": "Hmm, let me think about that for a moment.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "I need to check my notes.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "Well, perhaps we should discuss this later.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "Let me see where I saved that file.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "I am trying to remember the details.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "Maybe we can come back to this point.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "I wonder what the next step should be.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "Okay, I am just thinking through the options.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "en"
+    },
+    {
+      "line": "Vediamo, devo pensarci un momento.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "it"
+    },
+    {
+      "line": "Devo controllare i miei appunti.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "it"
+    },
+    {
+      "line": "Forse possiamo parlarne più tardi.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "it"
+    },
+    {
+      "line": "Hm, darüber muss ich kurz nachdenken.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "de"
+    },
+    {
+      "line": "Ich muss meine Notizen überprüfen.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "de"
+    },
+    {
+      "line": "Vielleicht können wir später darauf zurückkommen.",
+      "expect": "skip",
+      "kind": "thinking aloud",
+      "lang": "de"
+    },
+    {
+      "line": "Thanks, that answers my question.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Okay, I understand.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Great, that makes sense.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Perfect, thank you for explaining.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Right, I see what you mean.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "That is helpful, thanks.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Understood, let's continue.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Yes, that sounds good.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "en"
+    },
+    {
+      "line": "Grazie, ora è tutto chiaro.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "it"
+    },
+    {
+      "line": "Va bene, ho capito.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "it"
+    },
+    {
+      "line": "Perfetto, grazie per la spiegazione.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "it"
+    },
+    {
+      "line": "Danke, das beantwortet meine Frage.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "de"
+    },
+    {
+      "line": "Okay, ich verstehe.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "de"
+    },
+    {
+      "line": "Perfekt, vielen Dank für die Erklärung.",
+      "expect": "skip",
+      "kind": "acknowledgement",
+      "lang": "de"
+    },
+    {
+      "line": "I bought a similar lamp last year.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "I usually work from home on Fridays.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "My desk is next to the window.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "I have been using my old lamp for years.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "I prefer working in the evening.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "Our office recently changed its furniture.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "I normally study at the library.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "I have another meeting after this one.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "en"
+    },
+    {
+      "line": "L'anno scorso ho comprato una lampada simile.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "it"
+    },
+    {
+      "line": "Di solito lavoro da casa il venerdì.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "it"
+    },
+    {
+      "line": "La mia scrivania è vicino alla finestra.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "it"
+    },
+    {
+      "line": "Letztes Jahr habe ich eine ähnliche Lampe gekauft.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "de"
+    },
+    {
+      "line": "Freitags arbeite ich normalerweise von zu Hause.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "de"
+    },
+    {
+      "line": "Mein Schreibtisch steht neben dem Fenster.",
+      "expect": "skip",
+      "kind": "about the speaker",
+      "lang": "de"
+    },
+    {
+      "line": "How was your weekend?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "Is the weather nice where you are?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "Did you watch the match yesterday?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "It has been a busy week, hasn't it?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "Are you planning anything for the holidays?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "How is everything going today?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "I heard it might rain tomorrow.",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "Have you tried the new coffee shop nearby?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "en"
+    },
+    {
+      "line": "Com'è andato il tuo fine settimana?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "it"
+    },
+    {
+      "line": "Che tempo fa dalle tue parti?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "it"
+    },
+    {
+      "line": "Hai visto la partita ieri?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "it"
+    },
+    {
+      "line": "Wie war dein Wochenende?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "de"
+    },
+    {
+      "line": "Ist das Wetter bei dir schön?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "de"
+    },
+    {
+      "line": "Hast du gestern das Spiel gesehen?",
+      "expect": "skip",
+      "kind": "small talk",
+      "lang": "de"
+    }
+  ]
+}
