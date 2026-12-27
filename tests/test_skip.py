@@ -529,7 +529,7 @@ def test_the_json_keeps_every_line_with_what_the_window_would_show(monkeypatch, 
     assert data["runs"] == 2 and len(lines) == 80
     assert [entry["line"]["text"] for entry in lines[:40]] == [line.text for line in LINES]
     for entry in lines:
-        assert set(entry["line"]) == {"text", "expect", "kind", "before"}
+        assert set(entry["line"]) == {"text", "expect", "kind", "before", "lang"}
         assert entry["answered"] == (entry["line"]["expect"] == s.ANSWER)
         assert entry["shown"] == ("SAY: It is $120 per lamp." if entry["answered"] else "")
         assert isinstance(entry["seconds"], float)

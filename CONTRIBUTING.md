@@ -13,6 +13,7 @@ port.
 - **A real first contribution.** Your first pull request adds working code with its tests: as a rule of thumb,
   at least about 150 lines that do something, not counting blank lines. A typo, a renamed variable or a few
   tests on their own are not a first contribution. Padding a change to reach the number gets it closed.
+  People in Winter of Code Social or Social Winter of Code may start from a smaller, level 1 issue.
 - **A steady pace.** Open a draft pull request within 24 hours of being assigned, and push or post an
   update at least every 2 days. Without that, the issue is unassigned and opens up for someone else.
 - **One step at a time.** One issue per person. Your next issue comes after your first pull request is merged,
@@ -51,7 +52,10 @@ The tests run on macOS, Windows and Linux, so most issues need no Mac (each issu
    On Windows PowerShell: `$env:MURMURY_TEST_SETTINGS="1"; uv run --with pytest python -m pytest tests -q`
 4. **Pick an issue.** Choose a [level 2](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+2%22+no%3Aassignee)
    or [level 3](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+3%22+no%3Aassignee)
-   issue nobody has yet. Each one says which files to touch, what to check and when it's done.
+   issue nobody has yet. In Winter of Code Social or Social Winter of Code you can also start from a
+   [level 1](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+1%22+no%3Aassignee)
+   issue: say which program you are in when you comment. Each issue says which files to touch, what to check
+   and when it's done.
 5. **Claim it with a short plan.** Comment on the issue: which files you'll add or change, what you'll
    test, and when you'll open the draft. We pick the clearest plan, not the first comment. Wait until it is
    assigned to you before you write code.
@@ -193,8 +197,8 @@ download). The release build comes from the same script, run by the maintainer t
 ## Where to start
 
 - `level 2` and `level 3` issues are the place to start: moderate and substantial pieces that say what
-  "done" looks like. `level 1` issues are small; they are for people who have already shipped a first pull
-  request.
+  "done" looks like. `level 1` issues are small; they are for people in Winter of Code Social or Social Winter
+  of Code, and for people who have already shipped a first pull request.
 - No code needed: try Murmury with a service other than Anthropic (OpenAI, Gemini, Grok, Groq, Mistral,
   OpenRouter, Ollama, LM Studio) and report what works and what breaks in
   [#3](https://github.com/GianlucaBave/murmury/issues/3).
@@ -210,8 +214,10 @@ download). The release build comes from the same script, run by the maintainer t
    the issue is unassigned and opens up again.
 4. Link the issue in the pull request ("Closes #11").
 
-Taking part in Winter of Code Social? Nothing extra to do: we add the `wocs` and level labels to your pull
-request before merging it.
+Taking part in Winter of Code Social or Social Winter of Code? Say which one in your pull request, and we add the
+right labels before merging it. Winter of Code Social runs until 31 January 2027. Social Winter of Code counts
+pull requests merged from 1 January to 30 March 2027: open yours from 1 January, and register with them by
+31 December 2026.
 
 ## Using AI tools
 
