@@ -92,6 +92,37 @@ class Event:
     started: float = 0.0  # time.perf_counter() when this utterance's speech began
 
 
+class LineCutter:
+    """Cuts 30 ms frames into lines: a line starts above `threshold` and ends after `silence_ms` below it."""
+
+    def __init__(self, threshold: float = 0.008, silence_ms: int = 400):
+        self.threshold = threshold
+        self.silence_frames = max(1, silence_ms // 30)
+        self.frames: list[np.ndarray] = []
+        self.quiet = 0  # frames below the threshold at the end of the line
+        self.after = 0  # the same, for the line that just ended: they are not in its audio
+
+    @property
+    def samples(self) -> int:
+        """Length of the speech so far, without the silence after it."""
+        return max(0, len(self.frames) - self.quiet) * FRAME
+
+    def audio(self) -> np.ndarray:
+        return np.concatenate(self.frames)[:self.samples] if self.frames else np.zeros(0, dtype=np.float32)
+
+    def feed(self, frame: np.ndarray) -> np.ndarray | None:
+        """The finished line's audio when this frame ends one."""
+        loud = float(np.sqrt(np.mean(frame * frame))) > self.threshold
+        if self.frames or loud:
+            self.frames.append(frame)
+            self.quiet = 0 if loud else self.quiet + 1
+        if self.frames and self.quiet >= self.silence_frames:
+            line = self.audio()
+            self.frames, self.quiet, self.after = [], 0, self.quiet
+            return line
+        return None
+
+
 class StreamingTranscriber:
     """Partial transcripts while someone speaks; the final one as soon as they stop.
 
@@ -106,13 +137,16 @@ class StreamingTranscriber:
                  min_seconds: float = 0.6):
         from concurrent.futures import ThreadPoolExecutor
 
-        self.source, self.vocabulary, self.threshold = source, vocabulary, threshold
+        self.source, self.vocabulary = source, vocabulary
+        self.threshold, self.silence_ms = threshold, silence_ms
         self.speaker = "them" if source == "system" else "me"
-        self.silence_frames = max(1, silence_ms // 30)
         self.partial_every = int(partial_every * SAMPLE_RATE)
         self.fast_margin = int(fast_margin * SAMPLE_RATE)
         self.min_samples = int(min_seconds * SAMPLE_RATE)
         self.pool = ThreadPoolExecutor(max_workers=1)  # one model, one worker
+
+    def cutter(self) -> LineCutter:
+        return LineCutter(self.threshold, self.silence_ms)
 
     def events(self, on_ready=None, on_restart=None) -> Iterator[Event]:
         """`on_ready()` once the model is loaded and audio flows; `on_restart(reason)` if the helper stops
@@ -125,8 +159,7 @@ class StreamingTranscriber:
             time.sleep(1.0)
 
     def _run(self, on_ready=None) -> Iterator[Event]:
-        speech: list[np.ndarray] = []
-        quiet = 0
+        cutter = self.cutter()
         pending = np.zeros(0, dtype=np.float32)
         job = None
         job_covers = 0
@@ -138,32 +171,26 @@ class StreamingTranscriber:
                 on_ready()
             for chunk in stream:
                 pending = np.concatenate([pending, chunk])
-                ended = False
-                while len(pending) >= FRAME:
+                line = None  # the audio of a line that just ended
+                while len(pending) >= FRAME and line is None:
                     frame, pending = pending[:FRAME], pending[FRAME:]
-                    loud = float(np.sqrt(np.mean(frame * frame))) > self.threshold
-                    if speech or loud:
-                        if not speech:
-                            started = time.perf_counter()
-                        speech.append(frame)
-                        quiet = 0 if loud else quiet + 1
-                    if speech and quiet >= self.silence_frames:
-                        ended = True
-                        break
+                    idle = not cutter.frames
+                    line = cutter.feed(frame)
+                    if idle and cutter.frames:
+                        started = time.perf_counter()
+                ended = line is not None
                 # a finished background partial
                 if job is not None and job.done():
                     last_partial = (job.result(), job_covers)
                     job = None
                     if last_partial[0] and not ended:
                         yield Event("partial", self.speaker, last_partial[0], time.perf_counter(), started=started)
-                total = sum(len(f) for f in speech) - quiet * FRAME
-                if not ended and speech and job is None and total >= next_partial:
-                    audio = np.concatenate(speech)[:total]
-                    job, job_covers = self.pool.submit(transcribe, audio, self.vocabulary), total
+                total = len(line) if ended else cutter.samples
+                if not ended and job is None and total >= next_partial:
+                    job, job_covers = self.pool.submit(transcribe, cutter.audio(), self.vocabulary), total
                     next_partial = total + self.partial_every
                 if ended:
-                    audio = np.concatenate(speech)[:total]
-                    speech, quiet, next_partial = [], 0, self.partial_every
+                    next_partial = self.partial_every
                     if total < self.min_samples:
                         job, last_partial = None, ("", 0)
                         continue
@@ -174,7 +201,7 @@ class StreamingTranscriber:
                     if text and total - covers <= self.fast_margin:
                         yield Event("final", self.speaker, text, time.perf_counter(), fast=True, started=started)
                     else:
-                        text = self.pool.submit(transcribe, audio, self.vocabulary).result()
+                        text = self.pool.submit(transcribe, line, self.vocabulary).result()
                         if text:
                             yield Event("final", self.speaker, text, time.perf_counter(), started=started)
                     last_partial = ("", 0)

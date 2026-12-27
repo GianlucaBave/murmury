@@ -175,12 +175,14 @@ download). The release build comes from the same script, run by the maintainer t
 | `copilot/material.py` | PDF, Excel and text into one prompt block |
 | `copilot/connectors/` | read-only context connectors and keychain-backed secrets |
 | `copilot/mcp_server.py` | Murmury as an MCP server: other apps on this computer read the call (off by default) |
+| `copilot/turns.py` | which heard lines belong to the same question |
 | `copilot/pipeline.py` | question check and answer orchestration |
 | `copilot/answer.py` | Anthropic answers, answer style and formats |
 | `copilot/openai_copilot.py` | every OpenAI-format service |
 | `copilot/providers.py` | the AI services, keys, model lists |
 | `copilot/setup.py`, `copilot/app.py` | setup window and floating answer window |
 | `evals/run.py` | answer-quality bench |
+| `evals/real_calls.py` | real meetings: lines, questions, cards and waiting time |
 | `scripts/check_hidden.py` | proves the window stays out of screen capture |
 | `scripts/check_hidden_windows.py` | the same check on Windows |
 

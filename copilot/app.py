@@ -34,8 +34,8 @@ from .hotkeys import HotKeyError, HotKeys
 from .pipeline import respond
 from .viewer import SourceViewer, after_name
 from .setup import settings_store
+from .turns import Turns
 
-JOIN_SECONDS = 6.0  # a line this soon after the last one continues the same question
 
 STYLE = """
 #panel { background: $glass; border: 1px solid $panel_border; border-radius: 12px; }
@@ -824,26 +824,21 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
     copilot_ready.set()
     mcp_server.CALL.ready(service.name.split(" ·")[0], args.model, [source.name for source in sources])
     bridge.status.emit("Loading speech model…")
-    before, pending, last_final, card = "", "", 0.0, 0
+    turns, card = Turns(), 0
     listener = StreamingTranscriber("system", vocabulary=args.vocabulary)
     try:
         for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
                                      on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
-            # a pause inside a long question splits it: a line that STARTS within JOIN_SECONDS of the end of the
-            # previous one continues it (measuring end to end split long second halves)
-            joined = (f"{pending} {event.text}".strip() if event.started - last_final < JOIN_SECONDS
-                      else event.text)
-            bridge.heard.emit(joined)
-            if event.kind == "final":
-                continued = bool(joined != event.text and card)
-                if continued:
-                    line = joined  # same question, continued: same card, answer redone on the whole
-                else:
-                    line, before, card = event.text, pending or before, new_card()
-                mcp_server.CALL.heard(line, continued)
-                pending, last_final = line, event.at
-                threading.Thread(target=run_answer, args=(copilot, bridge, card, line, before, event.at),
-                                 daemon=True).start()
+            if event.kind != "final":
+                bridge.heard.emit(turns.peek(event.text, event.started))
+                continue
+            turn = turns.add(event.text, event.started, event.at)
+            bridge.heard.emit(turn.text)
+            if not turn.continued:  # continued: same card, answer redone on the whole question
+                card = new_card()
+            mcp_server.CALL.heard(turn.text, turn.continued)
+            threading.Thread(target=run_answer, args=(copilot, bridge, card, turn.text, turn.before, event.at),
+                             daemon=True).start()
     except AudioHelperError as error:
         bridge.status.emit(str(error))
         return
