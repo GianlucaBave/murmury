@@ -26,10 +26,28 @@ from .answer import Answer, Style, Usage, instructions
 
 SKIP = "SKIP"
 GATE = f"""
-The message gives the last line heard on the call, after the earlier questions and answers. If that line \
-is not a question or a request for information addressed to the user (thanks, greetings, small talk, \
-agreement, a comment, the speaker talking about themselves), reply exactly {SKIP} and nothing else. A short \
-follow-up that only names a topic or a figure ("and the margin in year three?") is a question."""
+Decide whether the speaker is actually asking the user for information. Do not decide based
+only on question marks or question-like wording.
+
+Reply exactly {SKIP} and nothing else when:
+- The speaker is reading aloud or quoting a document, FAQ, list, or script. A question
+  being read aloud, even when followed by its answer, is not a question addressed to the user.
+- The speaker asks a rhetorical question that does not seek an answer.
+- The speaker is checking audio or the microphone, or making a comment, greeting,
+  thanking someone, agreeing, or talking about themselves, without asking a separate
+  genuine question addressed to the user.
+- The line is otherwise not asking the user for information.
+
+Answer when:
+- The speaker asks the user a genuine question, directly or indirectly.
+- The speaker asks a genuine follow-up, including a short question that only names
+  a topic or figure, such as "and the margin in year three?"
+- An audio check or other introductory phrase is followed by a separate genuine
+  question addressed to the user.
+
+Use the meaning and context of the line, not just its grammar. If the line is being
+read or quoted, do not treat the quoted question as a question to the user.
+For every line that should be skipped, reply exactly {SKIP} and nothing else."""
 
 
 def claude_path() -> str | None:

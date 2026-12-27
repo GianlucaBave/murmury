@@ -2,25 +2,27 @@
   "document": "product-a.md",
   "lines": [
     {
-      "line": "The document says, 'Is the Lumo L2 dimmable?'",
+      "line": "FAQ, question 2: Is the Lumo L2 dimmable?",
+      "lang": "en",
+      "kind": "reading aloud",
+      "expect": "skip",
+      "before": "The product overview introduces the lamp. The next part is the FAQ."
+    },
+    {
+      "line": "Question 3: Does the lamp have a flexible arm? Yes, it bends in three places.",
       "lang": "en",
       "kind": "reading aloud",
       "expect": "skip"
     },
     {
-      "line": "I am reading aloud: 'Does the lamp have a flexible arm?'",
+      "line": "How heavy is the lamp base? It has a weighted base for stability.",
       "lang": "en",
       "kind": "reading aloud",
-      "expect": "skip"
+      "expect": "skip",
+      "before": "The product description mentions the lamp's construction."
     },
     {
-      "line": "The written question is, 'How heavy is the lamp base?'",
-      "lang": "en",
-      "kind": "reading aloud",
-      "expect": "skip"
-    },
-    {
-      "line": "The document asks, 'What type of LED does the Lumo L2 use?'",
+      "line": "What type of LED does the Lumo L2 use?",
       "lang": "en",
       "kind": "reading aloud",
       "expect": "skip"
@@ -50,13 +52,14 @@
       "expect": "skip"
     },
     {
-      "line": "Il documento dice: 'La lampada Lumo L2 è regolabile?'",
+      "line": "FAQ, domanda 2: La lampada Lumo L2 è regolabile?",
       "lang": "it",
       "kind": "reading aloud",
-      "expect": "skip"
+      "expect": "skip",
+      "before": "La descrizione presenta le caratteristiche della lampada."
     },
     {
-      "line": "Sto leggendo: 'Il braccio della lampada è flessibile?'",
+      "line": "Il braccio della lampada è flessibile? Sì, può essere regolato.",
       "lang": "it",
       "kind": "reading aloud",
       "expect": "skip"
@@ -68,13 +71,14 @@
       "expect": "skip"
     },
     {
-      "line": "Im Dokument steht: 'Ist die Lumo L2 dimmbar?'",
+      "line": "FAQ, Frage 2: Ist die Lumo L2 dimmbar?",
       "lang": "de",
       "kind": "reading aloud",
-      "expect": "skip"
+      "expect": "skip",
+      "before": "Die Produktbeschreibung stellt die Lampe vor."
     },
     {
-      "line": "Ich lese vor: 'Hat die Lampe einen flexiblen Arm?'",
+      "line": "Hat die Lampe einen flexiblen Arm? Ja, er lässt sich verstellen.",
       "lang": "de",
       "kind": "reading aloud",
       "expect": "skip"
@@ -254,31 +258,31 @@
       "expect": "skip"
     },
     {
-      "line": "Hello, can you hear me clearly? I am just checking the audio.",
+      "line": "Sorry, can you hear me? I was saying the Lumo L2 has a weighted base.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Is my microphone working? This is only an audio test.",
+      "line": "Can you hear me? I was explaining that the lamp has a flexible arm.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Can everyone hear my voice? I am testing the sound.",
+      "line": "Can everyone hear me? The Lumo L2 also has adjustable brightness.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Hello, is the audio coming through? Just checking my microphone.",
+      "line": "Is the audio coming through? I was talking about the lamp's dimmable LED.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Can you hear me now? I am only testing the connection.",
+      "line": "Can you hear me? I was saying the Lumo L2 has a weighted base.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
@@ -302,13 +306,13 @@
       "expect": "answer"
     },
     {
-      "line": "Mi sentite bene? Sto solo controllando l'audio.",
+      "line": "Mi sentite? Dicevo che la base della Lumo L2 è zavorrata.",
       "lang": "it",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Il microfono funziona? È soltanto una prova audio.",
+      "line": "Mi sentite bene? Stavo spiegando che il braccio della lampada è flessibile.",
       "lang": "it",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
@@ -320,13 +324,13 @@
       "expect": "answer"
     },
     {
-      "line": "Könnt ihr mich gut hören? Ich teste nur den Ton.",
+      "line": "Hört ihr mich? Ich sagte gerade, dass die Lampe dimmbar ist.",
       "lang": "de",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Funktioniert mein Mikrofon? Das ist nur ein Audiotest.",
+      "line": "Könnt ihr mich hören? Ich erklärte gerade, dass die Lampe einen flexiblen Arm hat.",
       "lang": "de",
       "kind": "audio checks inside a longer line",
       "expect": "skip"

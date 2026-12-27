@@ -254,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, metavar="PATH",
                         help="also write the results to this file as JSON")
     args = parser.parse_args(argv)
+    status_index = 2 if args.hard else 1
 
     service = providers.provider(args.provider)
     if service.id == "anthropic":
@@ -288,7 +289,6 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         if rows:
-            status_index = 2 if args.hard else 1
             if any(not row[status_index].startswith("failed") for row in rows):
                 print()
 
@@ -326,7 +326,6 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
 
-    status_index = 2 if args.hard else 1
     return 2 if all(row[status_index].startswith("failed") for row in rows) else 0
 
 
