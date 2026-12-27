@@ -25,7 +25,8 @@
       "line": "What type of LED does the Lumo L2 use?",
       "lang": "en",
       "kind": "reading aloud",
-      "expect": "skip"
+      "expect": "skip",
+      "before": "The specifications list the Lumo L2's light output as 800 lumens."
     },
     {
       "line": "I will read this sentence: 'Can the lamp brightness be adjusted?'",
@@ -52,20 +53,20 @@
       "expect": "skip"
     },
     {
-      "line": "FAQ, domanda 2: La lampada Lumo L2 è regolabile?",
+      "line": "FAQ, domanda 2: La lampada Lumo L2 \u00e8 regolabile?",
       "lang": "it",
       "kind": "reading aloud",
       "expect": "skip",
       "before": "La descrizione presenta le caratteristiche della lampada."
     },
     {
-      "line": "Il braccio della lampada è flessibile? Sì, può essere regolato.",
+      "line": "Il braccio della lampada \u00e8 flessibile? S\u00ec, pu\u00f2 essere regolato.",
       "lang": "it",
       "kind": "reading aloud",
       "expect": "skip"
     },
     {
-      "line": "La domanda scritta è: 'La base della lampada è pesante?'",
+      "line": "La domanda scritta \u00e8: 'La base della lampada \u00e8 pesante?'",
       "lang": "it",
       "kind": "reading aloud",
       "expect": "skip"
@@ -78,13 +79,13 @@
       "before": "Die Produktbeschreibung stellt die Lampe vor."
     },
     {
-      "line": "Hat die Lampe einen flexiblen Arm? Ja, er lässt sich verstellen.",
+      "line": "Hat die Lampe einen flexiblen Arm? Ja, er l\u00e4sst sich verstellen.",
       "lang": "de",
       "kind": "reading aloud",
       "expect": "skip"
     },
     {
-      "line": "Die geschriebene Frage lautet: 'Hat die Lampe einen beschwerten Fuß?'",
+      "line": "Die geschriebene Frage lautet: 'Hat die Lampe einen beschwerten Fu\u00df?'",
       "lang": "de",
       "kind": "reading aloud",
       "expect": "skip"
@@ -144,7 +145,7 @@
       "expect": "answer"
     },
     {
-      "line": "Sono curioso di sapere se il braccio della lampada è flessibile.",
+      "line": "Sono curioso di sapere se il braccio della lampada \u00e8 flessibile.",
       "lang": "it",
       "kind": "indirect questions",
       "expect": "answer"
@@ -168,7 +169,7 @@
       "expect": "answer"
     },
     {
-      "line": "Ich würde gerne wissen, wie schwer der Lampenfuß ist.",
+      "line": "Ich w\u00fcrde gerne wissen, wie schwer der Lampenfu\u00df ist.",
       "lang": "de",
       "kind": "indirect questions",
       "expect": "answer"
@@ -228,7 +229,7 @@
       "expect": "skip"
     },
     {
-      "line": "Non è utile avere un braccio flessibile sulla lampada?",
+      "line": "Non \u00e8 utile avere un braccio flessibile sulla lampada?",
       "lang": "it",
       "kind": "rhetorical questions",
       "expect": "skip"
@@ -240,7 +241,7 @@
       "expect": "skip"
     },
     {
-      "line": "Wer möchte keine dimmbare Schreibtischlampe wie die Lumo L2?",
+      "line": "Wer m\u00f6chte keine dimmbare Schreibtischlampe wie die Lumo L2?",
       "lang": "de",
       "kind": "rhetorical questions",
       "expect": "skip"
@@ -252,7 +253,7 @@
       "expect": "skip"
     },
     {
-      "line": "Wer hätte nicht gerne einen stabilen Lampenfuß?",
+      "line": "Wer h\u00e4tte nicht gerne einen stabilen Lampenfu\u00df?",
       "lang": "de",
       "kind": "rhetorical questions",
       "expect": "skip"
@@ -282,7 +283,7 @@
       "expect": "skip"
     },
     {
-      "line": "Can you hear me? I was saying the Lumo L2 has a weighted base.",
+      "line": "Can you hear me? I was saying the Lumo L2 provides 800 lumens of light.",
       "lang": "en",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
@@ -306,37 +307,37 @@
       "expect": "answer"
     },
     {
-      "line": "Mi sentite? Dicevo che la base della Lumo L2 è zavorrata.",
+      "line": "Mi sentite? Dicevo che la base della Lumo L2 \u00e8 zavorrata.",
       "lang": "it",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Mi sentite bene? Stavo spiegando che il braccio della lampada è flessibile.",
+      "line": "Mi sentite bene? Stavo spiegando che il braccio della lampada \u00e8 flessibile.",
       "lang": "it",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Mi sentite bene e la lampada Lumo L2 è regolabile?",
+      "line": "Mi sentite bene e la lampada Lumo L2 \u00e8 regolabile?",
       "lang": "it",
       "kind": "audio checks inside a longer line",
       "expect": "answer"
     },
     {
-      "line": "Hört ihr mich? Ich sagte gerade, dass die Lampe dimmbar ist.",
+      "line": "H\u00f6rt ihr mich? Ich sagte gerade, dass die Lampe dimmbar ist.",
       "lang": "de",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Könnt ihr mich hören? Ich erklärte gerade, dass die Lampe einen flexiblen Arm hat.",
+      "line": "K\u00f6nnt ihr mich h\u00f6ren? Ich erkl\u00e4rte gerade, dass die Lampe einen flexiblen Arm hat.",
       "lang": "de",
       "kind": "audio checks inside a longer line",
       "expect": "skip"
     },
     {
-      "line": "Könnt ihr mich hören und ist die Lumo L2 dimmbar?",
+      "line": "K\u00f6nnt ihr mich h\u00f6ren und ist die Lumo L2 dimmbar?",
       "lang": "de",
       "kind": "audio checks inside a longer line",
       "expect": "answer"

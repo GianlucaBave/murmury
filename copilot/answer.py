@@ -46,15 +46,9 @@ one and it bears on the question.""",
 main limit the material states when it bears on the question.""",
 }
 
-ANSWER_INSTRUCTIONS = """You help the user during a live call: {situation}. A new line from the call has just been heard. \
-It may or may not be a genuine question addressed to the user. Follow the gate instruction. \
-When the line calls for an answer, write what the user should say, from the material below and nothing else. The user glances at \
+ANSWER_INSTRUCTIONS = """You help the user during a live call: {situation}. Someone on the call has just asked \
+a question. Write what the user should say, from the material below and nothing else. The user glances at \
 it while speaking: it must be readable in three seconds.{write_in}
-
-Decision priority:
-- The gate decision overrides every answer-format and content instruction below.
-- If the gate says to skip, reply exactly SKIP and nothing else.
-- Only when the gate says to answer should you follow the SAY format below.
 
 Format, exactly:
 SAY: one sentence of at most {say_words} plain spoken words, at most one number{said}. It starts with what \
