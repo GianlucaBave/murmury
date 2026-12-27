@@ -830,7 +830,7 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
         for event in listener.events(on_ready=lambda: bridge.status.emit("Listening · nothing saved"),
                                      on_restart=lambda why: bridge.status.emit(f"Reconnecting audio… ({why})")):
             if event.kind != "final":
-                bridge.heard.emit(turns.peek(event.text, event.started))
+                bridge.heard.emit(turns.peek(event.text, event.started, event.at))
                 continue
             turn = turns.add(event.text, event.started, event.at)
             bridge.heard.emit(turn.text)
