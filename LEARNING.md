@@ -7,7 +7,8 @@ numbers, building a desktop interface, and porting audio and speech code to anot
 
 The issues are sorted into four tracks, one per level label. Reading track 1 is the quickest way to learn the
 code base; your first pull request should be a level 2 or level 3 issue, a real piece of working code with
-its tests (see "What we expect" in [CONTRIBUTING.md](CONTRIBUTING.md)).
+its tests (see "What we expect" in [CONTRIBUTING.md](CONTRIBUTING.md)). In Winter of Code Social or Social
+Winter of Code you can start from level 1.
 
 New here? [CONTRIBUTING.md](CONTRIBUTING.md) has "Your first pull request": setup, running the tests and
 claiming an issue.

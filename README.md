@@ -466,16 +466,17 @@ Murmury on your phone ([#17](https://github.com/GianlucaBave/murmury/issues/17))
 
 ## Contributing
 
-Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the map of the
-code, how to take an issue and the rules for AI-assisted work. We look for people who want to see Murmury
-work inside companies: a first pull request is a real piece of working code with its tests, and a draft is
-due within 24 hours of taking an issue. Good first steps: a
-[level 2](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+2%22+no%3Aassignee) or
-[level 3](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+3%22+no%3Aassignee) issue,
-trying it with a service other than Anthropic and reporting what breaks
-([#3](https://github.com/GianlucaBave/murmury/issues/3)), or improving the answer instructions in
-`copilot/answer.py` and measuring the change with `evals/run.py` on your own cases
-(`evals/cases.example.json` shows the format).
+Pick an open issue nobody has yet and comment with a short plan: the clearest plan gets it. The tests run on
+macOS, Windows and Linux, so most issues don't need a Mac. A draft pull request is due within 24 hours of being
+assigned. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the map of the code and the rules for AI-assisted work.
+
+- **In Winter of Code Social or Social Winter of Code?** Say so in your comment. You can start from a
+  [level 1](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+1%22+no%3Aassignee)
+  (easy) issue, and we add the program's labels to your pull request.
+- **Not in a program?** Start from a [level 2](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+2%22+no%3Aassignee)
+  or [level 3](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22level+3%22+no%3Aassignee)
+  issue: a real piece of working code with its tests.
+- **Have an idea?** New ideas are welcome: open an issue and tell us what it would change in a real call.
 
 **Learn by contributing.** Students and newcomers: [LEARNING.md](LEARNING.md) is a path through the real
 code in four tracks (tests, answer evals, desktop features, the Windows port), each with what you learn,
