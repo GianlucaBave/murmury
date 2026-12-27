@@ -84,3 +84,55 @@ choices:
 | An internal wiki or knowledge base | Its MCP server, or one your developers build with an MCP SDK |
 
 The [mcp.json reference](mcp-json.md) has every option and complete examples.
+
+## Use a SQLite price list
+
+Murmury can read a local SQLite file without an MCP server. It opens the database read-only and runs your
+query once, before the call. The result is a snapshot. If a price changes during the call, start a new call
+to pick up the change.
+
+### Try a small shop database
+
+In a new database called `shop.db` in your home folder, run this SQL with a SQLite editor and save the changes.
+With the SQLite command line, open a terminal in your home folder, run `sqlite3 shop.db`, paste the SQL and
+enter `.quit` on its own line.
+
+```sql
+CREATE TABLE prices (item TEXT, price_usd INTEGER);
+INSERT INTO prices VALUES ('Desk lamp', 29), ('Notebook', 4);
+```
+
+Create `sqlite.json` next to [`mcp.json`](mcp-json.md). Create the folder if needed.
+
+| System | File |
+|---|---|
+| Windows | `%APPDATA%\Murmury\sqlite.json` |
+| macOS | `~/Library/Application Support/Murmury/sqlite.json` |
+| Linux | `~/.config/murmury/sqlite.json` or `$XDG_CONFIG_HOME/murmury/sqlite.json` if set |
+
+If you set `MURMURY_MCP_CONFIG`, use the folder containing the file it points to.
+
+```json
+[
+  {
+    "label": "Shop prices",
+    "path": "~/shop.db",
+    "query": "SELECT item, price_usd FROM prices ORDER BY item"
+  }
+]
+```
+
+Save this list in `sqlite.json`. Each entry gives the source a name (`label`), points to a database file
+(`path`) and selects the rows and columns to include in the call (`query`). The `~` stands for your home
+folder. For a different location on Windows, you can use forward slashes, for example `C:/Data/shop.db`.
+
+Turn on sources in **Answer style**, choose **Start Listening** and ask “How much is the desk lamp in US
+dollars?” Look for **$29** with **Shop prices** as the source.
+
+### Limits and managed settings
+
+Murmury keeps the first 200 rows and warns if there are more. It shortens text longer than 500 characters
+per cell. Use `WHERE` to select the products you need and `ORDER BY` to put the most useful rows first.
+
+If IT locks the [managed settings](managed-settings.md) and sets `mcp_servers`, Murmury ignores
+`sqlite.json` and registers no SQLite sources.
