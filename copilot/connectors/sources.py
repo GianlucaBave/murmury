@@ -273,7 +273,7 @@ def recent_senders(name: str, spec: dict, how: dict, days: int = 90, timeout: fl
     try:
         transport = McpServer(name, spec).transport()
         with Client(transport, timeout=min(float(spec.get("timeout", timeout)), timeout)) as client:
-            text = client.call_read_only_tool(call["name"], call["arguments"])
+            text = client.call_read_only_tool(call["name"], call["arguments"], as_json=True)
     except KeyError as missing:
         return [], f"Missing secret {missing.args[0]}"
     except NeedsSignIn:

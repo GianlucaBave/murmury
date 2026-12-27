@@ -67,6 +67,15 @@ def test_a_folder_gives_its_documents_and_its_subfolders_documents(tmp_path):
         str(client / "Legal" / "contract.docx"), str(client / "offer.pdf"), str(other)]
 
 
+def test_a_folder_finds_every_format_a_single_file_can_have(tmp_path):
+    from copilot.setup import SUFFIXES, TYPES
+
+    assert SUFFIXES == material.SUFFIXES == {f".{s}" for s in __import__("re").findall(r"\*\.(\w+)", TYPES)}
+    for suffix in SUFFIXES:
+        (tmp_path / f"file{suffix}").write_text("x")
+    assert {p.suffix for p in material.files_in(tmp_path)[0]} == SUFFIXES
+
+
 def test_a_huge_folder_is_cut_and_says_so(tmp_path, monkeypatch):
     monkeypatch.setattr(material, "FOLDER_FILES", 3)
     for i in range(5):
@@ -371,4 +380,31 @@ def test_a_tool_that_answers_only_in_structured_content_is_still_read():
             pass
 
     with Client(Transport()) as client:
-        assert client.call_read_only_tool("retrieve", {"query": "x"}) == '{"results": ["Q3 plan"]}'
+        assert client.call_read_only_tool("retrieve", {"query": "x"}) == "results:\n  - Q3 plan"
+        assert client.call_read_only_tool("retrieve", {"query": "x"}, as_json=True) == '{"results": ["Q3 plan"]}'
+
+
+def test_mail_threads_are_found_when_the_server_answers_only_in_structured_content(monkeypatch):
+    from copilot import mcp_client
+
+    answers = {"search_threads": {"threads": [{"id": "t1"}]}, "get_thread": {"subject": "Renewal", "body": "40 seats"}}
+
+    class Transport:
+        def request(self, message, timeout):
+            method, params = message["method"], message.get("params") or {}
+            result = ({"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}} if method == "initialize" else
+                      {"tools": [{"name": n, "annotations": {"readOnlyHint": True}} for n in answers]}
+                      if method == "tools/list" else {"content": [], "structuredContent": answers[params["name"]]})
+            return {"jsonrpc": "2.0", "id": message["id"], "result": result}
+
+        def notify(self, message):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mcp.McpServer, "transport", lambda self: Transport())
+    spec = {"list_resources": False, "tools": [{"name": "search_threads", "arguments": {}, "title": "mail",
+                                                "follow": {"name": "get_thread", "argument": "threadId"}}]}
+    [found] = mcp.McpServer("Gmail", spec).fetch({})
+    assert found.name == "Gmail: mail: Renewal" and "40 seats" in found.text
