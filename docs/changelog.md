@@ -20,6 +20,9 @@ Organization.
 - **Model:** the AI service, the connection and the answer model, on their own page.
 - **[Organization](managed-settings.md):** what IT fixed, where it came from, and any error. Read-only.
 
+**Each call picks its own sources.** A call gets its own folders, documents and searches, and mail from the
+people and the period you choose. See [Sources](sources.md).
+
 **Other apps follow the call.** Murmury is an MCP server for apps on the same computer, such as Claude Code,
 Cursor or n8n. They can read the questions and answers, and, if you allow it, the transcript, add material and
 ask Murmury questions. Off by default; you allow each app. One line in the call window shows who is reading. See
