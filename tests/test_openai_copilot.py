@@ -69,3 +69,47 @@ def test_a_real_answer_streams_then_completes():
     shown = list(respond(Gated("SAY: ", "Runway is ", "15 months."), "How long is your runway?"))
     assert shown[-1].kind == "live-done" and shown[-1].text == "SAY: Runway is 15 months."
     assert "".join(s.text for s in shown if s.kind == "live-chunk") == "SAY: Runway is 15 months."
+
+
+# --- a question asked directly: typed by the person, or asked by another app ----------------------------------
+
+class CoveredTopic:
+    """Like gemma4:12b on 15 Dec 2026: after "How long is your runway?" was answered, "What is the runway?" as a
+    line heard gets SKIP (the call covered it). Asked directly, it gets an answer."""
+    gatekeeps = True
+
+    def __init__(self):
+        self.calls = []
+
+    def answer(self, line, before="", asked=False):
+        self.calls.append(asked)
+        text = "SAY: Our runway is 15 months." if asked else "SKIP"
+        yield text
+        yield Answer(line, text, 0.1, 0.2)
+
+
+def test_a_question_asked_directly_is_answered_even_when_the_call_covered_it():
+    copilot = CoveredTopic()
+    assert [s.kind for s in respond(copilot, "What is the runway?")] == ["dropped"]
+    shown = list(respond(copilot, "What is the runway?", asked=True))
+    assert shown[-1].kind == "live-done" and shown[-1].text == "SAY: Our runway is 15 months."
+    assert copilot.calls == [False, True]
+
+
+def test_the_model_is_told_to_answer_a_question_asked_directly():
+    copilot = OpenAICopilot("DOCS", "", providers.provider("ollama"), "local", "gemma4:12b")
+    copilot.remember("How long is your runway?", "SAY: 15 months.")
+    sent = []
+
+    class Stream(list):
+        def close(self):
+            pass
+
+    copilot.client.chat.completions.create = lambda **fields: sent.append(fields) or Stream()
+    list(copilot.answer("What is the runway?", "Okay.", asked=True))
+    list(copilot.answer("What is the runway?", "Okay."))
+    asked, heard = (fields["messages"][-1]["content"] for fields in sent)
+    assert asked.endswith("never reply SKIP): What is the runway?") and "Line before" not in asked
+    assert asked.startswith("Earlier in this call:\nQ: How long is your runway?")
+    assert heard.endswith("Line before: Okay.\nLast line heard: What is the runway?")
+    assert sent[0]["messages"][0] == sent[1]["messages"][0]  # same system message: the cached documents stay

@@ -337,7 +337,7 @@ def test_the_app_records_questions_and_answers_as_they_stream(monkeypatch):
 
     shows = [Show("live-chunk", "SAY: 14 months.", 1.0), Show("live-chunk", "\n- CAC: 14 months [plan.xlsx]", 1.1),
              Show("live-done", "SAY: 14 months.\n- CAC: 14 months [plan.xlsx]", 1.2)]
-    monkeypatch.setattr(app, "respond", lambda copilot, line, before: iter(shows))
+    monkeypatch.setattr(app, "respond", lambda copilot, line, before, asked=False: iter(shows))
     signal = lambda: SimpleNamespace(emit=lambda *a: None)
     bridge = SimpleNamespace(card=signal(), answer=signal(), meta=signal(), timing=signal())
     copilot = SimpleNamespace(remember=lambda line, text: None)

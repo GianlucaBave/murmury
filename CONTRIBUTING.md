@@ -16,9 +16,9 @@ port.
   People in Winter of Code Social or Social Winter of Code may start from a smaller, level 1 issue.
 - **A steady pace.** Open a draft pull request within 24 hours of being assigned, and push or post an
   update at least every 2 days. Without that, the issue is unassigned and opens up for someone else.
-- **One step at a time.** One issue per person. Your next issue comes after your first pull request is merged,
-  and the bigger pieces (connectors, the Windows build, company features) go to people who have already
-  shipped one.
+- **Up to three issues at a time.** Each one has its own deadlines, and a late one opens up for someone else, so
+  take only what you can finish now. The bigger pieces (connectors, the Windows build, company features) go to
+  people who have already shipped one.
 
 ## Your first pull request
 
@@ -211,10 +211,14 @@ download). The release build comes from the same script, run by the maintainer t
 1. Comment on the issue with a short plan: what you'll change, how you'll test it and when you'll open the
    draft. It's not first come, first served: the issue goes to the clearest plan, and when plans are close,
    to someone who has already shipped good work here. We usually assign within a day or two.
-2. One issue at a time; the next one after your pull request is merged.
+2. You can have up to three issues at a time. If one of them is late, finish it before you ask for another.
 3. Open a draft pull request within 24 hours, and push or post an update at least every 2 days. Without that,
    the issue is unassigned and opens up again.
 4. Link the issue in the pull request ("Closes #11").
+
+Issues with the label [`proposals open`](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22proposals+open%22)
+work differently: anyone can post a proposal until the date in the issue, and the best one is chosen on the day
+the issue says.
 
 Taking part in Winter of Code Social or Social Winter of Code? Say which one in your pull request, and we add the
 right labels before merging it. Winter of Code Social runs until 31 January 2027. Social Winter of Code counts

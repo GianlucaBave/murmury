@@ -60,7 +60,7 @@ any error.
 
 | Platform | Tool | How |
 |---|---|---|
-| macOS | Jamf Pro, Microsoft Intune, Kandji, any MDM | The app as a package, and a [configuration profile](managed-settings.md#macos-a-configuration-profile) for `dev.murmury.app` |
+| macOS | Jamf Pro, Microsoft Intune, Kandji, any MDM | The app (a .dmg today; no .pkg yet), and a [configuration profile](managed-settings.md#macos-a-configuration-profile) for `dev.murmury.app` |
 | Windows | Intune, Group Policy, Configuration Manager | The app folder, and the [registry value](managed-settings.md#windows-group-policy-or-intune) `HKLM\SOFTWARE\Policies\Murmury\Settings` |
 | Linux | Your configuration management | `/etc/murmury/managed.json`, owned by root |
 

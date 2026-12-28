@@ -9,6 +9,12 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def no_real_mcp_json(monkeypatch, tmp_path_factory):
+    """No test reads or writes the person's real mcp.json: a test that needs one sets its own path."""
+    monkeypatch.setenv("MURMURY_MCP_CONFIG", str(tmp_path_factory.mktemp("mcp") / "mcp.json"))
+
+
+@pytest.fixture(autouse=True)
 def no_real_keychain(monkeypatch):
     store: dict[tuple[str, str], str] = {}
 

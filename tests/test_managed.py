@@ -169,6 +169,7 @@ def dialog_factory(monkeypatch):
 
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
     monkeypatch.setattr(theme, "watch", lambda callback: None)
     store = settings_store()
     store.clear()

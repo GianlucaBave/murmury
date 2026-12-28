@@ -33,6 +33,7 @@ def test_settings(monkeypatch):
 @pytest.fixture
 def make(application, monkeypatch, tmp_path):
     monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
     monkeypatch.setattr(theme, "watch", lambda callback: None)
     monkeypatch.setenv("MURMURY_MANAGED_CONFIG", str(tmp_path / "none.json"))  # never the real managed.json
     monkeypatch.setattr(managed, "_cached", None)

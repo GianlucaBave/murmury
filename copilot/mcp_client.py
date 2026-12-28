@@ -250,8 +250,10 @@ class Client:
         return self._pages("tools/list", "tools", limit)
 
     def call_read_only_tool_result(self, name: str, arguments: dict | None = None,
-                                    tools: list[dict] | None = None) -> tuple[str, list[dict[str, str]]]:
-        """Call a tool only if the server marks it read-only; return (formatted text, resource links)."""
+                                    tools: list[dict] | None = None,
+                                    as_json: bool = False) -> tuple[str, list[dict[str, str]]]:
+        """Call a tool only if the server marks it read-only; return (formatted text, resource links). An answer
+        that is only structured data comes as readable lines, or as JSON when the caller parses it (as_json)."""
         tools = self.list_tools() if tools is None else tools
         tool = next((t for t in tools if t.get("name") == name), None)
         if tool is None:
@@ -259,15 +261,15 @@ class Client:
         if (tool.get("annotations") or {}).get("readOnlyHint") is not True:
             raise McpError(f"{name} is not marked read-only by the server, so Murmury does not call it")
         result = self.call("tools/call", {"name": name, "arguments": arguments or {}})
-        text, links = _format_tool_result(result)
+        text, links = _format_tool_result(result, as_json)
         if result.get("isError"):
             raise McpError(f"{name}: {text[:120] or 'error'}")
         return text, links
 
     def call_read_only_tool(self, name: str, arguments: dict | None = None,
-                            tools: list[dict] | None = None) -> str:
+                            tools: list[dict] | None = None, as_json: bool = False) -> str:
         """Call a tool only if the server marks it read-only; its text output."""
-        text, _ = self.call_read_only_tool_result(name, arguments, tools)
+        text, _ = self.call_read_only_tool_result(name, arguments, tools, as_json)
         return text
 
 
@@ -331,7 +333,7 @@ def _format_structured(value: Any, max_depth: int = _MAX_STRUCTURED_DEPTH,
     return "\n".join(lines)
 
 
-def _format_tool_result(result: dict) -> tuple[str, list[dict[str, str]]]:
+def _format_tool_result(result: dict, as_json: bool = False) -> tuple[str, list[dict[str, str]]]:
     """Extract readable text and resource links from an MCP tools/call result."""
     parts: list[str] = []
     links: list[dict[str, str]] = []
@@ -355,7 +357,8 @@ def _format_tool_result(result: dict) -> tuple[str, list[dict[str, str]]]:
                 parts.append(f"- {name} ({uri})" if name else f"- {uri}")
                 links.append({"uri": uri, "name": str(item.get("name") or ""), "title": str(item.get("title") or "")})
     if not has_text and result.get("structuredContent") is not None:
-        formatted = _format_structured(result["structuredContent"])
+        structured = result["structuredContent"]
+        formatted = json.dumps(structured, ensure_ascii=False) if as_json else _format_structured(structured)
         if formatted:
             parts.append(formatted)
     return "\n".join(parts), links

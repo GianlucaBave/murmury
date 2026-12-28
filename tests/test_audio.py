@@ -127,3 +127,49 @@ def test_streaming_transcriber_run_uses_open_source(monkeypatch):
     assert ready_called == [True]
     assert any(e.text == "streaming transcript" for e in events)
 
+
+
+# --- quitting: Ctrl+C or closing the window stops the helper for good (Gianluca's test, 15 Dec 2026) -----------
+
+def test_quitting_stops_every_running_helper_and_starts_none_again(monkeypatch):
+    from copilot import audio, listen as listen_module
+
+    monkeypatch.setattr(audio, "QUITTING", __import__("threading").Event())
+    tap = MagicMock()
+    tap.stdout.read.return_value = b""
+    monkeypatch.setattr(audio, "_start_audiotap", lambda name: tap)
+    with open_source("system") as chunks:
+        assert tap in audio._RUNNING
+        audio.stop_all()
+        assert list(chunks) == []
+    tap.terminate.assert_called()
+    assert tap not in audio._RUNNING
+
+    runs, restarts = [], []
+    monkeypatch.setattr(listen_module, "warm_up", lambda: None)
+    transcriber = StreamingTranscriber()
+    monkeypatch.setattr(transcriber, "_run", lambda on_ready=None: iter(runs.append(1) or ()))
+    assert list(transcriber.events(on_restart=restarts.append)) == []
+    assert runs == [1] and restarts == []  # not "Reconnecting audio…": the app is quitting
+
+
+def test_ctrl_c_quits_the_app(monkeypatch):
+    import os
+    import signal
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from copilot.app import quit_on_ctrl_c
+
+    app = QApplication.instance() or QApplication([])
+    before = signal.getsignal(signal.SIGINT)
+    tick = quit_on_ctrl_c(app)
+    try:
+        QTimer.singleShot(50, lambda: os.kill(os.getpid(), signal.SIGINT))
+        QTimer.singleShot(3000, lambda: app.exit(1))  # failsafe: Ctrl+C was not handled
+        assert app.exec() == 0
+    finally:
+        tick.stop()
+        signal.signal(signal.SIGINT, before)

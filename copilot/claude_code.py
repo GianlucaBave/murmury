@@ -30,6 +30,15 @@ The message gives the last line heard on the call, after the earlier questions a
 is not a question or a request for information addressed to the user (thanks, greetings, small talk, \
 agreement, a comment, the speaker talking about themselves), reply exactly {SKIP} and nothing else. A short \
 follow-up that only names a topic or a figure ("and the margin in year three?") is a question."""
+# a question the person typed, or another app asked (mcp_server ask): answer it even if the call covered it
+ASKED = "Question asked directly (always answer it from the documents; never reply SKIP): "
+
+
+def last_line(question: str, before: str, asked: bool) -> str:
+    """The end of the message: the line heard on the call, or a question asked directly."""
+    if asked:
+        return ASKED + question
+    return (f"Line before: {before}\n" if before else "") + f"Last line heard: {question}"
 
 
 def claude_path() -> str | None:
@@ -152,11 +161,10 @@ class ClaudeCodeCopilot:
             process.kill()
         return usage
 
-    def answer(self, question: str, before: str = "") -> Iterator[str | Answer]:
+    def answer(self, question: str, before: str = "", asked: bool = False) -> Iterator[str | Answer]:
         started, first, parts = time.perf_counter(), None, []
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
-        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + \
-                  (f"Line before: {before}\n" if before else "") + f"Last line heard: {question}"
+        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
         usage = Usage()
         for attempt in range(2):  # a process silent for FIRST_TEXT_LIMIT seconds is replaced once
             process = self._take()
