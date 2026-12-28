@@ -368,6 +368,8 @@ class Config:
     style: Style = field(default_factory=Style)
     provider: str = providers.DEFAULT
     address: str = ""  # Ollama / LM Studio on another computer; empty: this computer
+    decision_model: str = "laya"
+    decision_threshold: float = 0.80
 
 
 def default_provider(settings: QSettings | None = None) -> str:
@@ -689,6 +691,7 @@ class SetupDialog(QDialog):
         self.model_rows.add("Answer model", self.model, list_models)
         if self.managed and not self.managed.error and self.managed.locked:
             self.model_note.setText("Your organization fixed the AI service: see Organization.")
+
         # in the call form, one line: what this call will use, and where to change it
         self.ai_summary = QLabel("", objectName="muted")
         self.ai_summary.setTextFormat(Qt.TextFormat.RichText)
@@ -698,6 +701,42 @@ class SetupDialog(QDialog):
         call.add("AI service", self.ai_summary, change)
         self.model.currentIndexChanged.connect(lambda _: self.show_ai_summary())
         self.show_ai_summary()
+
+        self.decision_model = QComboBox()
+        self.decision_model.addItem("Laya-MLX (Apple Silicon)", "laya")
+        self.decision_model.addItem("Off (use current behavior)", "off")
+        saved_decision = str(self.settings.value("decision_model", "laya"))
+        self.decision_model.setCurrentIndex(
+            max(0, self.decision_model.findData(saved_decision))
+        )
+        self.decision_model.setToolTip(
+            "Runs a small local yes/no model before Ollama or LM Studio. "
+            "Ignored for cloud providers."
+        )
+        call.add("Local decision model", self.decision_model)
+
+        threshold_row = QWidget()
+        threshold_layout = QHBoxLayout(threshold_row)
+        threshold_layout.setContentsMargins(0, 0, 0, 0)
+        self.decision_threshold = QSlider(
+            Qt.Orientation.Horizontal, minimum=50, maximum=95
+        )
+        try:
+            self.decision_threshold.setValue(
+                round(float(self.settings.value("decision_threshold", 0.80)) * 100)
+            )
+        except (TypeError, ValueError):
+            self.decision_threshold.setValue(80)
+
+        self.decision_threshold_label = QLabel(
+            f"{self.decision_threshold.value()}%", objectName="muted"
+        )
+        self.decision_threshold.valueChanged.connect(
+            lambda value: self.decision_threshold_label.setText(f"{value}%")
+        )
+        threshold_layout.addWidget(self.decision_threshold, 1)
+        threshold_layout.addWidget(self.decision_threshold_label)
+        call.add("Question confidence", threshold_row)
         self.prepare_on = Switch()
         self.prepare_on.setToolTip("Takes about 30 seconds and costs about $0.5 for 20 questions (estimate).")
         self.prepare_n = QSpinBox(minimum=5, maximum=40, value=20, suffix=" questions")
@@ -927,7 +966,9 @@ class SetupDialog(QDialog):
         config = Config(self.paths(), self.situation.text().strip() or SITUATIONS[0],
                         self.vocabulary.text().strip(),
                         self.prepare_n.value() if self.prepare_on.isChecked() else 0,
-                        self.model.currentData(), self.current_style(), self.provider_id())
+                        self.model.currentData(), self.current_style(), self.provider_id(),
+                        decision_model=self.decision_model.currentData(),
+                        decision_threshold=self.decision_threshold.value() / 100)
         if not providers.provider(config.provider).key_required:
             config.address = self.address_field.text().strip()
         if config.provider != "anthropic":
@@ -935,6 +976,8 @@ class SetupDialog(QDialog):
         save_style(self.settings, config.style)
         for key, value in (("situation", config.situation), (f"model_{config.provider}", config.model),
                            ("provider", config.provider),
+                           ("decision_model", config.decision_model),
+                           ("decision_threshold", config.decision_threshold),
                            *([(f"address_{config.provider}", config.address)]
                              if not providers.provider(config.provider).key_required else []),
                            ("prepare_on", str(self.prepare_on.isChecked()).lower()),

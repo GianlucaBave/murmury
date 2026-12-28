@@ -24,6 +24,16 @@ class Show:
 
 
 def respond(copilot: PreparedCopilot, line: str, before: str = "") -> Iterator[Show]:
+    # A local typed decision model runs before the large local chat model. Only a
+    # confident negative skips; model failures preserve the previous fail-open path.
+    decision_model = getattr(copilot, "local_decider", None)
+    if decision_model is not None:
+        try:
+            if decision_model.should_skip(line, before):
+                yield Show("dropped", "", time.perf_counter())
+                return
+        except Exception:
+            pass  # never lose a real question because the optional detector failed
     if getattr(copilot, "gatekeeps", False):
         yield from respond_gated(copilot, line, before)
         return
