@@ -16,9 +16,9 @@ port.
   People in Winter of Code Social or Social Winter of Code may start from a smaller, level 1 issue.
 - **A steady pace.** Open a draft pull request within 24 hours of being assigned, and push or post an
   update at least every 2 days. Without that, the issue is unassigned and opens up for someone else.
-- **One step at a time.** One issue per person. Your next issue comes after your first pull request is merged,
-  and the bigger pieces (connectors, the Windows build, company features) go to people who have already
-  shipped one.
+- **Up to three issues at a time.** Each one has its own deadlines, and a late one opens up for someone else, so
+  take only what you can finish now. The bigger pieces (connectors, the Windows build, company features) go to
+  people who have already shipped one.
 
 ## Your first pull request
 
@@ -175,12 +175,14 @@ download). The release build comes from the same script, run by the maintainer t
 | `copilot/material.py` | PDF, Excel and text into one prompt block |
 | `copilot/connectors/` | read-only context connectors and keychain-backed secrets |
 | `copilot/mcp_server.py` | Murmury as an MCP server: other apps on this computer read the call (off by default) |
+| `copilot/turns.py` | which heard lines belong to the same question |
 | `copilot/pipeline.py` | question check and answer orchestration |
 | `copilot/answer.py` | Anthropic answers, answer style and formats |
 | `copilot/openai_copilot.py` | every OpenAI-format service |
 | `copilot/providers.py` | the AI services, keys, model lists |
 | `copilot/setup.py`, `copilot/app.py` | setup window and floating answer window |
 | `evals/run.py` | answer-quality bench |
+| `evals/real_calls.py` | real meetings: lines, questions, cards and waiting time |
 | `scripts/check_hidden.py` | proves the window stays out of screen capture |
 | `scripts/check_hidden_windows.py` | the same check on Windows |
 
@@ -209,10 +211,14 @@ download). The release build comes from the same script, run by the maintainer t
 1. Comment on the issue with a short plan: what you'll change, how you'll test it and when you'll open the
    draft. It's not first come, first served: the issue goes to the clearest plan, and when plans are close,
    to someone who has already shipped good work here. We usually assign within a day or two.
-2. One issue at a time; the next one after your pull request is merged.
+2. You can have up to three issues at a time. If one of them is late, finish it before you ask for another.
 3. Open a draft pull request within 24 hours, and push or post an update at least every 2 days. Without that,
    the issue is unassigned and opens up again.
 4. Link the issue in the pull request ("Closes #11").
+
+Issues with the label [`proposals open`](https://github.com/GianlucaBave/murmury/issues?q=is%3Aopen+label%3A%22proposals+open%22)
+work differently: anyone can post a proposal until the date in the issue, and the best one is chosen on the day
+the issue says.
 
 Taking part in Winter of Code Social or Social Winter of Code? Say which one in your pull request, and we add the
 right labels before merging it. Winter of Code Social runs until 31 January 2027. Social Winter of Code counts

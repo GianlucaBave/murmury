@@ -445,24 +445,26 @@ expected to use API keys rather than a Claude subscription login.
 
 <img src="docs/assets/elf-drill.png" align="right" height="150" alt="">
 
-The full list, with what is done, is in [issue #10](https://github.com/GianlucaBave/murmury/issues/10). The goal
-for the end of 2026: an open-source, local-first harness for calls that a company can download, run with its own
-model, and connect to its own documents and tools. 0.2 brought the first part: your own server, settings IT
-fixes for everyone, company documents through MCP, and the Windows app.
+**The goal: by 31 January 2027, a company can download Murmury, run it with its own model, connect it to its own
+documents and tools, and trust the answers in a real call.** The date was 31 December 2026. We moved it because of
+what we measured on real meetings: single facts are good, but a lively call still shows cards nobody asked for,
+sums come out wrong and quiet voices are missed. The full list, with the dates and what is done, is in
+[issue #10](https://github.com/GianlucaBave/murmury/issues/10).
 
-Now, by 31 December:
-- Windows: the screen kept awake during a call ([#143](https://github.com/GianlucaBave/murmury/issues/143))
-  and global shortcuts ([#144](https://github.com/GianlucaBave/murmury/issues/144)).
-- A control center on the home screen: Sources and Apps are there; Model and Organization are next
-  ([#201](https://github.com/GianlucaBave/murmury/issues/201)).
-- Big document sets: retrieval with embeddings from the company's own server
-  ([#54](https://github.com/GianlucaBave/murmury/issues/54)).
-- An install guide for IT, and signed builds on macOS and Windows.
+Five big pieces are open for proposals until 1 January, and the best proposal wins:
+- Right numbers or no numbers: sums done by code, a clear "not in the documents" ([#248](https://github.com/GianlucaBave/murmury/issues/248)).
+- Silence unless someone really asked ([#255](https://github.com/GianlucaBave/murmury/issues/255)).
+- Look it up during the call, in a source the person picked ([#256](https://github.com/GianlucaBave/murmury/issues/256)).
+- The right pages when the documents don't fit the model ([#54](https://github.com/GianlucaBave/murmury/issues/54)).
+- Remember the whole call ([#257](https://github.com/GianlucaBave/murmury/issues/257)).
 
-Next: shared team knowledge in a store the company owns, connectors for SharePoint, Google Drive, mail and CRMs,
-and one place to decide which services, models and connectors are allowed. Later: answers in your voice,
-Murmury on your phone ([#17](https://github.com/GianlucaBave/murmury/issues/17)), memory across calls
-([#18](https://github.com/GianlucaBave/murmury/issues/18)) and a model tuned for call answers.
+Also by 31 January: listening that holds in real meetings ([#245](https://github.com/GianlucaBave/murmury/issues/245), [#246](https://github.com/GianlucaBave/murmury/issues/246), [#247](https://github.com/GianlucaBave/murmury/issues/247)), each
+call picking its own sources, checked source tags ([#136](https://github.com/GianlucaBave/murmury/issues/136)), Windows on a par with the Mac
+([#143](https://github.com/GianlucaBave/murmury/issues/143), [#144](https://github.com/GianlucaBave/murmury/issues/144)) and signed builds.
+
+Next: SharePoint, Google Drive, mail and CRMs through MCP servers, tested with real accounts
+([#104](https://github.com/GianlucaBave/murmury/issues/104)), and shared team knowledge in a store the company owns. Later: answers in your voice,
+Murmury on your phone ([#17](https://github.com/GianlucaBave/murmury/issues/17)), memory across calls ([#18](https://github.com/GianlucaBave/murmury/issues/18)) and a model tuned for call answers.
 
 ## Contributing
 
