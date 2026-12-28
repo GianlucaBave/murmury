@@ -74,7 +74,7 @@ answer's language does (in Italian "29.412" and "1,15 milioni", in English "29,4
 - Use only figures in the material, exactly as written. Never add, subtract or split figures yourself \
 (no "the rest is 18%"): give the figures the material states. A forecast stays a forecast, an estimate an \
 estimate; never call one a target.
-{tone}
+{tone}{source_rule}
 - "What if X happens": the SAY line gives the outcome plainly ("Even if 40% leave each year, we stay \
 profitable."), the lines say what changes and what the plan does.
 - Earlier questions and answers of this call come before the question: use them for follow-ups ("what do \
@@ -91,7 +91,7 @@ Question: "Why can't a bigger rival just copy you?"
 Good: "SAY: The combination is our edge, and we are building it fastest."
 Bad: "SAY: No single feature is a moat, but the combination is." (opens with a negation)
 
-Bad: "- CAC: €3,900 in Year 1, €6,100 in Year 2; €6,800 with founder time [Table 8]" (several numbers \
+Bad: "- CAC: €3,900 in Year 1, €6,100 in Year 2; €6,800 with founder time [sheet Summary!B4]" (several numbers \
 in one line). Bad: "SAY: 40% to S&M, the rest to delivery." (no base, labels the listener cannot decode)."""
 
 
@@ -102,6 +102,12 @@ def instructions(situation: str, style: Style) -> str:
     form = FORMATS.get(style.format, FORMATS["talking"])
     slot = form["slot"].format(words=style.line_words, numbers=numbers) + (" [source]" if style.sources else "")
     slots = "\n".join([slot] * style.lines)
+    source_rule = (
+        '\n- Cite only places that exist in the material: [page 3], [sheet Summary!B4], [slide 2], [01:23], '
+        'or an exact heading title. With multiple documents, include the file name first ("plan.pdf, page 3"). '
+        'Never invent section (§), Table or Figure tags unless that exact heading is in the material.'
+        if style.sources else ""
+    )
     text = ANSWER_INSTRUCTIONS.format(
         situation=situation, say_words=style.say_words,
         write_in=(f" Write the answer in {style.language}, whatever the language of the question or the material."
@@ -110,11 +116,12 @@ def instructions(situation: str, style: Style) -> str:
         slots=slots, lines=lines, how_lines=form["how"], examples=form["examples"],
         language=f"Always answer in {style.language}." if style.language else "Answer in the language of the question.",
         tone=TONES.get(style.tone, TONES["confident"]),
+        source_rule=source_rule,
         extra=(f"- The user's own instructions, followed unless they conflict with accuracy: {style.extra.strip()}\n"
                if style.extra.strip() else ""))
     if not style.sources:
         text = text.replace(" [source]", "")
-        text = re.sub(r" \[(§|Table|Figure)[^\]]*\]", "", text)
+        text = re.sub(r" \[(?:§|Table|Figure|page|pag\.|S\.|sheet|slide|Go-to-market)[^\]]*\]", "", text)
     return text
 
 
@@ -129,19 +136,19 @@ with a short link that carries the thread ("Even at 19%...", "And if...", "That 
 stands on its own: the listener has not read the material.""",
         "examples": """Question: "Walk me through your go-to-market and your early CAC."
 SAY: Founders sell first, then commission-only partners scale it cheaply.
-- In Year 1 we founders close 12 of the 20 deals ourselves [§4.2]
-- Partners then earn €2,000 only when a contract is signed [§4.2]
-- That keeps our CAC at €3,900 per new customer in Year 1 [Table 8]
+- In Year 1 we founders close 12 of the 20 deals ourselves [Go-to-market]
+- Partners then earn €2,000 only when a contract is signed [Go-to-market]
+- That keeps our CAC at €3,900 per new customer in Year 1 [sheet Summary!B4]
 
 Question: "How will you use the money from the round?"
 SAY: Of €2 million spent in two years, 40% builds sales.
-- Most of that 40% goes on hiring our first sales team [Figure 6]
-- Another 30% goes to product: engineers and outside development [Figure 6]
-- The last 15% sets up and supports each new customer [Figure 6]
+- Most of that 40% goes on hiring our first sales team [slide 6]
+- Another 30% goes to product: engineers and outside development [slide 6]
+- The last 15% sets up and supports each new customer [slide 6]
 
 Question: "What if your enterprise pipeline doesn't convert?"
-Good: "- We plan on a 24% win rate and stay profitable if it slips [§9.7]"
-Bad: "- Pipeline: 24% win rate; at 19% Year 5 EBITDA falls 33% [§9.7]" (a label and fragments the user must \
+Good: "- We plan on a 24% win rate and stay profitable if it slips [page 9]"
+Bad: "- Pipeline: 24% win rate; at 19% Year 5 EBITDA falls 33% [page 9]" (a label and fragments the user must \
 connect while talking)""",
     },
     "facts": {
@@ -150,15 +157,15 @@ connect while talking)""",
 keyword naming what the fact is about. The lines are reference, not sentences to read aloud.""",
         "examples": """Question: "Walk me through your go-to-market and your early CAC."
 SAY: Founders sell first, then commission-only partners scale it cheaply.
-- Year 1: founders close 12 of 20 deals [§4.2]
-- Partners: paid €2,000 only per signed contract [§4.2]
-- CAC: €3,900 per new customer in Year 1 [Table 8]
+- Year 1: founders close 12 of 20 deals [Go-to-market]
+- Partners: paid €2,000 only per signed contract [Go-to-market]
+- CAC: €3,900 per new customer in Year 1 [sheet Summary!B4]
 
 Question: "How will you use the money from the round?"
 SAY: Of €2 million spent in two years, 40% builds sales.
-- Sales and marketing: 40%, mostly sales hires [Figure 6]
-- Product: 30%, engineers and outside development [Figure 6]
-- Onboarding and support: 15%, setting up and serving customers [Figure 6]""",
+- Sales and marketing: 40%, mostly sales hires [slide 6]
+- Product: 30%, engineers and outside development [slide 6]
+- Onboarding and support: 15%, setting up and serving customers [slide 6]""",
     },
     "script": {
         "slot": "- The next sentence of the answer, at most {words} words, {numbers}",
@@ -168,15 +175,15 @@ the one before ("And...", "That is why...", "So..."), in the user's voice ("we",
 never a label or a fragment.""",
         "examples": """Question: "Walk me through your go-to-market and your early CAC."
 SAY: We sell it ourselves first, then partners scale it for us.
-- In Year 1 we founders close 12 of the first 20 deals [§4.2]
-- After that, partners take over and earn €2,000 only per signed contract [§4.2]
-- So each new customer costs us €3,900 in Year 1 [Table 8]
+- In Year 1 we founders close 12 of the first 20 deals [Go-to-market]
+- After that, partners take over and earn €2,000 only per signed contract [Go-to-market]
+- So each new customer costs us €3,900 in Year 1 [sheet Summary!B4]
 
 Question: "How will you use the money from the round?"
 SAY: The biggest share of the round builds our sales team.
-- Of €2 million over two years, 40% goes to sales and marketing [Figure 6]
-- The next 30% goes into the product and its engineers [Figure 6]
-- And 15% makes sure every new customer is set up and supported [Figure 6]""",
+- Of €2 million over two years, 40% goes to sales and marketing [slide 6]
+- The next 30% goes into the product and its engineers [slide 6]
+- And 15% makes sure every new customer is set up and supported [slide 6]""",
     },
 }
 
