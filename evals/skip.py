@@ -251,9 +251,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=1, help="times each line is run; counts are out of lines x runs")
     parser.add_argument("--hard", action="store_true",
                         help="run the hard multilingual dataset and report results separately by language")
+    parser.add_argument("--lines", type=Path, metavar="PATH",
+                        help="run a custom line dataset from this JSON file")
     parser.add_argument("--json", type=Path, metavar="PATH",
                         help="also write the results to this file as JSON")
     args = parser.parse_args(argv)
+    if args.lines and args.hard:
+        parser.error("--lines and --hard cannot be used together")
     status_index = 2 if args.hard else 1
 
     service = providers.provider(args.provider)
@@ -264,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     if service.key_required and not key:
         parser.error(f"no {service.name} key: set {' or '.join(service.env)}, or save one on the app's setup screen")
 
-    dataset = HARD_LINES if args.hard else LINES
+    dataset = args.lines if args.lines else (HARD_LINES if args.hard else LINES)
     rows: list[list[str]] = []
     entries: list[dict] = []
 

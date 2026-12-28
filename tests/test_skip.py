@@ -1,4 +1,4 @@
-import json
+﻿import json
 import time
 
 import openai
@@ -559,3 +559,74 @@ def test_a_time_in_the_json_is_null_when_no_line_was_skipped_or_answered():
     entry = s.as_json("m", [result("How much?", s.ANSWER, True, 0.4), result("What colours?", s.ANSWER, True, 1.0)])
     assert entry["time_to_skip"] is None
     assert entry["time_to_first_word"] == pytest.approx({"median": 0.7, "slowest": 1.0, "lines": 2})
+
+
+def test_the_cli_uses_a_custom_lines_file(monkeypatch, tmp_path):
+    document = (s.FIXTURES / "product-a.md").resolve()
+    dataset = tmp_path / "custom-lines.json"
+    dataset.write_text(
+        json.dumps({
+            "document": str(document),
+            "lines": [{
+                "line": "Could you tell me the price?",
+                "expect": s.ANSWER,
+                "kind": "question",
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+    status, data = run_json(
+        monkeypatch, tmp_path, {"a": mute}, "--lines", str(dataset)
+    )
+
+    assert status == 0
+    lines = data["models"][0]["lines"]
+    assert len(lines) == 1
+    assert lines[0]["line"]["text"] == "Could you tell me the price?"
+    assert lines[0]["line"]["expect"] == s.ANSWER
+
+
+def test_the_cli_rejects_lines_with_hard(monkeypatch):
+    with pytest.raises(SystemExit) as error:
+        s.main(["--model", "a", "--lines", "custom.json", "--hard"])
+    assert error.value.code == 2
+
+
+def test_first_batch_has_expected_counts_and_no_existing_duplicates():
+    import json
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_path = fixtures / "skip-lines-batch-1.json"
+    batch = s.load(batch_path)
+
+    raw = json.loads(batch_path.read_text(encoding="utf-8"))
+    entries = raw["lines"]
+
+    assert len(entries) == 40
+    assert Counter(item["expect"] for item in entries) == {
+        s.ANSWER: 20,
+        s.SKIP: 20,
+    }
+
+    texts = [item["line"].strip() for item in entries]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+    ):
+        data = json.loads((fixtures / name).read_text(encoding="utf-8"))
+        existing.update(item["line"].strip() for item in data["lines"])
+
+    assert not (set(texts) & existing)
+
+    for item in entries:
+        if item["kind"] == "follow-up":
+            assert item.get("before", "").strip()
+
+    assert len(batch[1]) == 40
