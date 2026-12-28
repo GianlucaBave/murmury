@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .connectors import sources
+from .connectors import sources, sqlite as sqlite_connector
 from .setup import Group
 
 # Ready servers: (name, what it is, settings). Each one is checked once added; Murmury then asks the person to sign
@@ -139,6 +139,60 @@ class SourcesPage(QWidget):
         v.addWidget(self.ready_title)
         self.ready = Group()
         v.addWidget(self.ready)
+
+        # --- SQLite databases (#241) ---
+        self.sqlite_tested.connect(self._sqlite_tested)
+        self._sqlite_edit_index: int | None = None
+        self._sqlite_entries: list[dict[str, object]] = []
+        self._sqlite_previews: dict[str, QLabel] = {}
+
+        sqlite_header = QHBoxLayout()
+        sqlite_header.addWidget(QLabel("SQLite databases", objectName="section"))
+        sqlite_header.addStretch(1)
+        self.sqlite_add_btn = QPushButton("Add database", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        self.sqlite_add_btn.clicked.connect(lambda: self.show_sqlite_form(True))
+        sqlite_header.addWidget(self.sqlite_add_btn)
+        v.addLayout(sqlite_header)
+
+        v.addWidget(QLabel(
+            "Local SQLite files Murmury reads before a call. Read-only, with one query per database.",
+            objectName="muted",
+            wordWrap=True,
+        ))
+        self.sqlite_problem = QLabel("", objectName="bad", wordWrap=True)
+        self.sqlite_problem.hide()
+        v.addWidget(self.sqlite_problem)
+        self.sqlite_locked_note = QLabel("Your organization fixes the list of databases.", objectName="muted")
+        self.sqlite_locked_note.hide()
+        v.addWidget(self.sqlite_locked_note)
+
+        self.sqlite_form = Group()
+        self.sqlite_label_input = QLineEdit(placeholderText="Label (e.g. Current prices)")
+        self.sqlite_path_input = QLineEdit(placeholderText="Database path (e.g. /Users/me/shop.db)")
+        self.sqlite_query_input = QPlainTextEdit(placeholderText="SELECT item, price FROM prices")
+        self.sqlite_query_input.setFixedHeight(72)
+        self.sqlite_form.add(self.sqlite_label_input, self.sqlite_path_input)
+        self.sqlite_form.add(self.sqlite_query_input, stretch=True)
+
+        sqlite_test_btn = QPushButton("Test", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+        sqlite_test_btn.clicked.connect(self.test_sqlite_form)
+        sqlite_save_btn = QPushButton("Save", objectName="start", cursor=Qt.CursorShape.PointingHandCursor)
+        sqlite_save_btn.clicked.connect(self.save_sqlite)
+        sqlite_cancel_btn = QPushButton("Cancel", objectName="cancel", cursor=Qt.CursorShape.PointingHandCursor)
+        sqlite_cancel_btn.clicked.connect(lambda: self.show_sqlite_form(False))
+        self.sqlite_form.add(sqlite_test_btn, sqlite_cancel_btn, sqlite_save_btn)
+
+        self.sqlite_form_note = QLabel("", objectName="bad", wordWrap=True)
+        self.sqlite_form.box.addWidget(self.sqlite_form_note)
+        self.sqlite_form_preview = QLabel("", objectName="muted", wordWrap=True)
+        self.sqlite_form_preview.hide()
+        self.sqlite_form.box.addWidget(self.sqlite_form_preview)
+        self.sqlite_form.hide()
+        v.addWidget(self.sqlite_form)
+
+        self.sqlite_list = Group()
+        v.addWidget(self.sqlite_list)
+
         v.addStretch(1)
         self.refresh()
 
@@ -175,6 +229,7 @@ class SourcesPage(QWidget):
             self._want_icon(title, spec)
         self.ready.setVisible(bool(ready))
         self.ready_title.setVisible(bool(ready))
+        self._refresh_sqlite()
 
     def _described(self, title: str, *lines: str | QLabel) -> QWidget:
         """The icon, then the name and the lines under it."""
@@ -448,3 +503,145 @@ class SourcesPage(QWidget):
             f"This server is a program Murmury starts on your computer before each call:\n\n{listed}\n\n"
             "Add it only if you trust where it comes from.")
         return answer == QMessageBox.StandardButton.Yes
+
+
+    # --- SQLite databases (#241) ---
+    def _refresh_sqlite(self) -> None:
+        while self.sqlite_list.box.count():
+            item = self.sqlite_list.box.takeAt(0)
+            if widget := item.widget():
+                widget.setParent(None)
+                widget.deleteLater()
+        self.sqlite_list.rows.clear()
+        self._sqlite_previews.clear()
+
+        locked = sqlite_connector.is_locked()
+        problem = ""
+        entries: list[dict[str, object]] = []
+        if not locked:
+            try:
+                entries = sqlite_connector.load_entries()
+            except (OSError, ValueError) as error:
+                problem = f"sqlite.json: {error}"
+
+        self._sqlite_entries = entries
+        can_add = not locked and not problem
+        self.sqlite_problem.setText(problem)
+        self.sqlite_problem.setVisible(bool(problem))
+        self.sqlite_locked_note.setVisible(locked)
+        self.sqlite_add_btn.setVisible(can_add and self.sqlite_form.isHidden())
+
+        if locked:
+            return
+        if not entries and not problem:
+            self.sqlite_list.add(QLabel("No databases yet. Add one to query it before calls.", objectName="muted"))
+            return
+
+        for idx, entry in enumerate(entries):
+            label = str(entry.get("label") or "").strip() or "SQLite database"
+            db_path = str(entry.get("path") or "").strip()
+            query = str(entry.get("query") or "").strip()
+            key = f"row:{idx}"
+
+            preview = QLabel("", objectName="muted", wordWrap=True)
+            preview.hide()
+            self._sqlite_previews[key] = preview
+
+            info = QWidget()
+            iv = QVBoxLayout(info)
+            iv.setContentsMargins(0, 0, 0, 0)
+            iv.setSpacing(2)
+            iv.addWidget(QLabel(label))
+            iv.addWidget(QLabel(f"{db_path} — {query}", objectName="muted", wordWrap=True))
+            iv.addWidget(preview)
+
+            test_btn = QPushButton("Test", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+            test_btn.clicked.connect(lambda _=False, l=label, p=db_path, q=query, k=key: self._run_sqlite_test(k, l, p, q))
+            edit_btn = QPushButton("Edit", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+            edit_btn.clicked.connect(lambda _=False, i=idx: self.show_sqlite_form(True, i))
+            rm_btn = QPushButton("Remove", objectName="link", cursor=Qt.CursorShape.PointingHandCursor)
+            rm_btn.clicked.connect(lambda _=False, i=idx: self.remove_sqlite(i))
+
+            row_widgets: list[QWidget] = [info, test_btn]
+            if can_add:
+                row_widgets.extend([edit_btn, rm_btn])
+            self.sqlite_list.add(*row_widgets)
+
+
+    def show_sqlite_form(self, show: bool, index: int | None = None) -> None:
+        self._sqlite_edit_index = index if show else None
+        self.sqlite_form_note.setText("")
+        self.sqlite_form_preview.setText("")
+        self.sqlite_form_preview.hide()
+        if show:
+            if index is not None and 0 <= index < len(self._sqlite_entries):
+                entry = self._sqlite_entries[index]
+                self.sqlite_label_input.setText(str(entry.get("label") or ""))
+                self.sqlite_path_input.setText(str(entry.get("path") or ""))
+                self.sqlite_query_input.setPlainText(str(entry.get("query") or ""))
+            else:
+                self.sqlite_label_input.clear()
+                self.sqlite_path_input.clear()
+                self.sqlite_query_input.clear()
+        self.sqlite_form.setVisible(show)
+        self.sqlite_add_btn.setVisible(not show and not sqlite_connector.is_locked() and not self.sqlite_problem.text())
+
+    def test_sqlite_form(self) -> None:
+        self.sqlite_form_note.setText("")
+        self._run_sqlite_test(
+            "form",
+            self.sqlite_label_input.text(),
+            self.sqlite_path_input.text(),
+            self.sqlite_query_input.toPlainText(),
+        )
+
+    def _run_sqlite_test(self, key: str, label: str, db_path: str, query: str) -> None:
+        target = self.sqlite_form_preview if key == "form" else self._sqlite_previews.get(key)
+        if target is not None:
+            target.setObjectName("muted")
+            target.setText("Testing read-only query…")
+            target.show()
+
+        def run() -> None:
+            source = sqlite_connector.test_entry(label, db_path, query, preview_rows=5)
+            self.sqlite_tested.emit(key, source)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _sqlite_tested(self, key: str, source: object) -> None:
+        target = self.sqlite_form_preview if key == "form" else self._sqlite_previews.get(key)
+        if target is None:
+            return
+        text = getattr(source, "text", "") or ""
+        warning = getattr(source, "warning", None)
+        if text:
+            target.setObjectName("muted")
+            target.setText(text if not warning else f"{text}\n({warning})")
+        else:
+            target.setObjectName("bad")
+            target.setText(warning or "no rows returned")
+        target.style().unpolish(target)
+        target.style().polish(target)
+        target.show()
+
+    def save_sqlite(self) -> None:
+        try:
+            label = self.sqlite_label_input.text()
+            db_path = self.sqlite_path_input.text()
+            query = self.sqlite_query_input.toPlainText()
+            if self._sqlite_edit_index is None:
+                sqlite_connector.add_entry(label, db_path, query)
+            else:
+                sqlite_connector.update_entry(self._sqlite_edit_index, label, db_path, query)
+        except (OSError, ValueError, IndexError) as error:
+            self.sqlite_form_note.setText(str(error))
+            return
+        self.show_sqlite_form(False)
+        self.refresh()
+
+    def remove_sqlite(self, index: int) -> None:
+        try:
+            sqlite_connector.remove_entry(index)
+        except (OSError, ValueError, IndexError):
+            return
+        self.refresh()
