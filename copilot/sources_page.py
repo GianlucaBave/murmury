@@ -44,6 +44,7 @@ class _Events(QObject):
     checked = Signal(str, object)   # server name, sources.Status: emitted from a worker thread
     signed = Signal(str, str)       # server name, the problem ("" when signed in)
     icon = Signal(str, object)      # server name, image bytes or None
+    sqlite_tested = Signal(str, object)  # sqlite key, source
 
 
 def monogram(name: str, size: int = ICON) -> QPixmap:
@@ -141,7 +142,7 @@ class SourcesPage(QWidget):
         v.addWidget(self.ready)
 
         # --- SQLite databases (#241) ---
-        self.sqlite_tested.connect(self._sqlite_tested)
+        self.events.sqlite_tested.connect(self._sqlite_tested)
         self._sqlite_edit_index: int | None = None
         self._sqlite_entries: list[dict[str, object]] = []
         self._sqlite_previews: dict[str, QLabel] = {}
@@ -604,7 +605,7 @@ class SourcesPage(QWidget):
 
         def run() -> None:
             source = sqlite_connector.test_entry(label, db_path, query, preview_rows=5)
-            self.sqlite_tested.emit(key, source)
+            self.events.sqlite_tested.emit(key, source)
 
         threading.Thread(target=run, daemon=True).start()
 

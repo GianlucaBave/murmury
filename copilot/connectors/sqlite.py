@@ -136,19 +136,13 @@ def register_configured() -> int:
     for connector in registered():
         if connector.id.startswith("sqlite:"):
             unregister(connector.id)
-    from .. import managed
-    from .mcp import config_path
-
-    company = managed.load()
-    if company and (company.error or (company.locked and company.mcp_servers is not None)):
+    if is_locked():
         return 0
-    path = config_path().parent / "sqlite.json"
+    path = sqlite_config_path()
     if not path.exists():
         return 0
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        if not isinstance(data, list) or not all(isinstance(entry, dict) for entry in data):
-            raise ValueError('needs [{"label": "...", "path": "...", "query": "..."}]')
+        data = load_entries(path)
     except (OSError, ValueError) as error:
         register(_ConfigProblem(f"{path.name}: {error}"))
         return 0
