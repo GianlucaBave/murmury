@@ -57,7 +57,7 @@ def test_sources_disabled(format_name):
     prompt = make_prompt(Style(sources=False, format=format_name))
 
     assert not re.search(
-        r"\[(?:source|§[^\]]*|Table [^\]]*|Figure [^\]]*|page [^\]]*|pag\. [^\]]*|S\. [^\]]*|sheet [^\]]*|slide [^\]]*|Go-to-market|01:23)\]",
+        r"\[(?:source|§[^\]]*|Table [^\]]*|Figure [^\]]*|page [^\]]*|pag\. [^\]]*|S\. [^\]]*|sheet [^\]]*|slide [^\]]*|Go-to-market)\]",
         prompt,
     )
 

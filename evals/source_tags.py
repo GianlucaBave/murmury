@@ -28,7 +28,7 @@ from copilot.sources import check_tag
 from evals.faithfulness import ask
 
 ROOT = Path(__file__).parent.parent
-TAG_RE = re.compile(r"\[([^\]]{1,60})\]\s*$", re.MULTILINE)
+TAG_RE = re.compile(r"\[([^\]]{1,60})\]")
 
 DEFAULT_SUITES: list[tuple[Path, str, list[str]]] = [
     (
@@ -72,16 +72,12 @@ class TagSample:
 
 
 def extract_tags(answer: str) -> list[str]:
-    """Collect bullet-ending citation tags matching copilot/app.py's REF pattern."""
-    tags: list[str] = []
-    for line in answer.splitlines():
-        stripped = line.strip()
-        if not stripped or not stripped[0] in "-•*":
-            continue
-        match = TAG_RE.search(stripped)
-        if match:
-            tags.append(match.group(1).strip())
-    return tags
+    """Collect every [tag] written in the answer (including SAY lines or tags before a trailing period).
+
+    Counting broadly ensures a hallucinated tag cannot be missed by punctuation or line placement;
+    every extracted tag is scored against check_tag(), and any tag failing check_tag counts as made up.
+    """
+    return [match.group(1).strip() for match in TAG_RE.finditer(answer) if match.group(1).strip()]
 
 
 def score_tags(tags: list[str], source: material.Source) -> tuple[list[str], list[str]]:

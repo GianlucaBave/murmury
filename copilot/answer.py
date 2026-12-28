@@ -103,9 +103,12 @@ def instructions(situation: str, style: Style) -> str:
     slot = form["slot"].format(words=style.line_words, numbers=numbers) + (" [source]" if style.sources else "")
     slots = "\n".join([slot] * style.lines)
     source_rule = (
-        '\n- Cite only places that exist in the material: [page 3], [sheet Summary!B4], [slide 2], [01:23], '
-        'or an exact heading title. With multiple documents, include the file name first ("plan.pdf, page 3"). '
-        'Never invent section (§), Table or Figure tags unless that exact heading is in the material.'
+        "\n- Cite only real places that actually appear in the loaded material: a PDF page marker (page N), "
+        "a spreadsheet sheet and cell (sheet NAME!CELL), a presentation slide marker (slide N), a transcript "
+        "timestamp (MM:SS), or an exact heading title from the document. With multiple documents, put the file "
+        "name first. Put the bracketed tag at the very end of the line with no period after it. Never write "
+        "placeholder tags like [source], never copy tags from examples, and never invent section (§), Table, "
+        "or Figure tags unless that exact heading is in the material."
         if style.sources else ""
     )
     text = ANSWER_INSTRUCTIONS.format(

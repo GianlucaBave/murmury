@@ -378,12 +378,12 @@ def test_headings_with_periods_stay_clickable_when_present(tmp_path, monkeypatch
 
 def test_source_tags_eval_counts_stripped_tags_as_made_up():
     src = _q3_review_source()
-    answer = "SAY: Total was 16.4M.\n- We hired 7 people [Hiring]\n- SMB slipped [§2.1]\n- Cash is 9.2M [Table 1]"
+    answer = "SAY: Total was 16.4M [source].\n- We hired 7 people [Hiring]\n- SMB slipped [§2.1].\n- Cash is 9.2M [Table 1]"
     tags = extract_tags(answer)
     valid, made_up = score_tags(tags, src)
-    assert tags == ["Hiring", "§2.1", "Table 1"]
+    assert tags == ["source", "Hiring", "§2.1", "Table 1"]
     assert valid == ["Hiring"]
-    assert made_up == ["§2.1", "Table 1"]
+    assert made_up == ["source", "§2.1", "Table 1"]
 
     summary = summarize(
         [TagSample("q3-review.md", "q", answer, tags, valid, made_up)],
@@ -393,7 +393,7 @@ def test_source_tags_eval_counts_stripped_tags_as_made_up():
     assert summary["totals"] == {
         "answers": 1,
         "answers_without_tag": 0,
-        "tags_written": 3,
+        "tags_written": 4,
         "valid_tags": 1,
-        "made_up_tags": 2,
+        "made_up_tags": 3,
     }
