@@ -845,17 +845,49 @@ def start(copilot_ready: threading.Event, holder: dict, bridge: Bridge, args) ->
         return
 
 
-def keep_awake() -> None:
-    """Keep the display awake while the copilot runs (macOS only).
+ES_CONTINUOUS = 0x80000000  # until the next call with this flag
+ES_SYSTEM_REQUIRED = 0x1
+ES_DISPLAY_REQUIRED = 0x2
 
-    `caffeinate` exists only on macOS; on Windows and Linux this is a no-op
-    so `main()` can start on any OS.
+
+def _set_execution_state(flags: int) -> bool:
+    """Call SetThreadExecutionState. False if Windows refuses."""
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    kernel32.SetThreadExecutionState.argtypes = [ctypes.c_uint32]
+    kernel32.SetThreadExecutionState.restype = ctypes.c_uint32
+    return bool(kernel32.SetThreadExecutionState(flags))
+
+
+def keep_awake() -> None:
+    """Keep the display awake while the copilot runs (macOS and Windows; nothing happens on Linux).
+
+    Windows ties the request to the thread that makes it, so call this and allow_sleep() from the main thread,
+    which lives as long as the app. If the app crashes, Windows drops the request with it.
     """
+    if sys.platform == "win32":
+        try:
+            done = _set_execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+        except Exception:
+            done = False
+        if not done:
+            print("Murmury: could not keep the screen awake, so it may turn off during the call", file=sys.stderr)
+        return
     if sys.platform != "darwin":
         return
     import os
     import subprocess
     subprocess.Popen(["caffeinate", "-di", "-w", str(os.getpid())])
+
+
+def allow_sleep() -> None:
+    """Give back what keep_awake() asked Windows for. On macOS `caffeinate` ends together with the app."""
+    if sys.platform != "win32":
+        return
+    try:
+        _set_execution_state(ES_CONTINUOUS)
+    except Exception:
+        pass  # Windows drops the request anyway when the app has ended
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -887,6 +919,7 @@ def main(argv: list[str] | None = None) -> None:
     # keep the display awake while the copilot runs: a sleeping display stops the audio capture
     keep_awake()
     app = QApplication(sys.argv)
+    app.aboutToQuit.connect(allow_sleep)
     font = QFont()
     if sys.platform == "darwin":
         font.setFamily(".AppleSystemUIFont")
