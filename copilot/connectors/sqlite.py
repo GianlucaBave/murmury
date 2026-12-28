@@ -164,3 +164,99 @@ def register_configured() -> int:
         register(connector)
         count += 1
     return count
+
+def sqlite_config_path() -> Path:
+    """Path to sqlite.json, sitting next to mcp.json."""
+    from .mcp import config_path
+
+    return config_path().parent / "sqlite.json"
+
+
+def is_locked() -> bool:
+    """True when managed settings forbid user-configured SQLite sources."""
+    from .. import managed
+
+    company = managed.load()
+    return bool(company and (company.error or (company.locked and company.mcp_servers is not None)))
+
+
+def load_entries(path: Path | None = None) -> list[dict[str, object]]:
+    """Read sqlite.json entries as a list of dicts, preserving any extra keys."""
+    target = path if path is not None else sqlite_config_path()
+    if not target.exists():
+        return []
+    data = json.loads(target.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, list) or not all(isinstance(entry, dict) for entry in data):
+        raise ValueError('needs [{"label": "...", "path": "...", "query": "..."}]')
+    return data
+
+
+def save_entries(entries: list[dict[str, object]], path: Path | None = None) -> Path:
+    """Write entries back to sqlite.json in the same human-editable format."""
+    target = path if path is not None else sqlite_config_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return target
+
+
+def add_entry(label: str, db_path: str, query: str, path: Path | None = None) -> list[dict[str, object]]:
+    """Append a new database entry to sqlite.json."""
+    clean_path = db_path.strip()
+    clean_query = query.strip()
+    if not clean_path or not clean_query:
+        raise ValueError("database path and query are required")
+    clean_label = label.strip() or Path(clean_path).stem or "SQLite database"
+    entries = load_entries(path)
+    entries.append({"label": clean_label, "path": clean_path, "query": clean_query})
+    save_entries(entries, path)
+    return entries
+
+
+def update_entry(
+    index: int, label: str, db_path: str, query: str, path: Path | None = None
+) -> list[dict[str, object]]:
+    """Edit an existing entry in sqlite.json by index, keeping extra keys."""
+    clean_path = db_path.strip()
+    clean_query = query.strip()
+    if not clean_path or not clean_query:
+        raise ValueError("database path and query are required")
+    entries = load_entries(path)
+    if index < 0 or index >= len(entries):
+        raise IndexError(f"entry index out of range: {index}")
+    clean_label = label.strip() or Path(clean_path).stem or "SQLite database"
+    updated = dict(entries[index])
+    updated.update({"label": clean_label, "path": clean_path, "query": clean_query})
+    entries[index] = updated
+    save_entries(entries, path)
+    return entries
+
+
+def remove_entry(index: int, path: Path | None = None) -> list[dict[str, object]]:
+    """Remove an entry from sqlite.json by index."""
+    entries = load_entries(path)
+    if index < 0 or index >= len(entries):
+        raise IndexError(f"entry index out of range: {index}")
+    entries.pop(index)
+    save_entries(entries, path)
+    return entries
+
+
+def test_entry(
+    label: str, db_path: str, query: str, preview_rows: int = 5
+) -> Source:
+    """Run a read-only test query via SqliteConnector.fetch() and keep a short preview."""
+    connector = SqliteConnector(label, db_path, query)
+    source = connector.fetch({})[0]
+    if not source.text or preview_rows <= 0:
+        return source
+    lines = source.text.splitlines()
+    # First line is the column header, followed by data rows.
+    max_lines = 1 + preview_rows
+    if len(lines) > max_lines:
+        return Source(
+            connector.name,
+            source.kind,
+            "\n".join(lines[:max_lines]),
+            warning=f"showing the first {preview_rows} preview rows",
+        )
+    return source

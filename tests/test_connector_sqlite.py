@@ -149,3 +149,63 @@ def test_long_text_cell_is_capped(tmp_path):
     source = _fetch(path, "select body from notes")
     cell = source.text.splitlines()[1]
     assert len(cell) == 500 and cell.endswith("…")
+
+def test_add_update_remove_entries_keeps_format(tmp_path):
+    from copilot.connectors.sqlite import add_entry, load_entries, remove_entry, update_entry
+
+    cfg = tmp_path / "sqlite.json"
+    db = _db(tmp_path)
+
+    # Add
+    entries = add_entry("Prices", str(db), "select item, price from prices", path=cfg)
+    assert len(entries) == 1
+    assert entries[0] == {
+        "label": "Prices",
+        "path": str(db),
+        "query": "select item, price from prices",
+    }
+
+    # Extra key added by hand should survive an edit
+    entries[0]["note"] = "keep me"
+    cfg.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+
+    # Update
+    updated = update_entry(0, "Updated prices", str(db), "select item from prices", path=cfg)
+    assert updated[0]["label"] == "Updated prices"
+    assert updated[0]["query"] == "select item from prices"
+    assert updated[0]["note"] == "keep me"
+
+    # Remove
+    remaining = remove_entry(0, path=cfg)
+    assert remaining == []
+    assert load_entries(path=cfg) == []
+
+
+def test_is_locked_respects_managed_config(tmp_path):
+    from copilot.connectors.sqlite import is_locked
+
+    (tmp_path / "managed.json").write_text(json.dumps(
+        {"provider": "ollama", "mcp_servers": {"company": {"url": "https://co.example.com"}}}
+    ))
+    managed.reset()
+    assert is_locked() is True
+
+
+def test_entry_uses_readonly_path_and_previews_rows(tmp_path):
+    from copilot.connectors.sqlite import test_entry
+
+    path = tmp_path / "many.db"
+    connection = sqlite3.connect(path)
+    connection.execute("create table items (name text)")
+    connection.executemany("insert into items values (?)", [(f"row {i}",) for i in range(10)])
+    connection.commit()
+    connection.close()
+
+    source = test_entry("Many", str(path), "select name from items", preview_rows=3)
+    assert source.text.splitlines() == ["name", "row 0", "row 1", "row 2"]
+    assert source.warning == "showing the first 3 preview rows"
+
+    # Read-only check: write query must warn instead of modifying DB
+    write_source = test_entry("Many", str(path), "delete from items")
+    assert write_source.text == ""
+    assert write_source.warning and "query failed" in write_source.warning
