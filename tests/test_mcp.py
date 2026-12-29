@@ -104,6 +104,7 @@ class _Handler(BaseHTTPRequestHandler):
                                                                     "MCP-Protocol-Version")})
         if self.headers.get("Authorization") != "Bearer secret-token":
             self.send_response(401)
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))

@@ -8,6 +8,7 @@ import json
 import os
 import plistlib
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -62,7 +63,7 @@ def test_a_mac_configuration_profile_is_read_and_wins_over_the_file(monkeypatch,
 
     found = managed.load()
 
-    assert found.source == managed.PROFILE and found.path.endswith("profiles/dev.murmury.app.plist")
+    assert found.source == managed.PROFILE and Path(found.path).as_posix().endswith("profiles/dev.murmury.app.plist")
     assert found.provider == "custom" and found.model == "qwen3-32b" and found.locked
     assert not found.block_outside_requests and found.mcp_servers == {"wiki": {"url": "https://w"}}
     assert found.unknown == ()  # the profile's own Payload keys are not reported

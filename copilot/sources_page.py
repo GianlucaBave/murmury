@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from .connectors import sources, sqlite as sqlite_connector
-from .setup import Group
+from .setup import REPO_URL, Group
 
 # Ready servers: (name, what it is, settings). Each one is checked once added; Murmury then asks the person to sign
 # in if the server needs it, and what to look up if the server searches rather than lists documents.
@@ -36,6 +36,7 @@ READY = [
     ("Notion", "Your Notion pages, searched before each call. Sign in with your Notion account.",
      {"url": "https://mcp.notion.com/mcp", "icon": "https://www.notion.com"}),
 ]
+GUIDE = f"{REPO_URL}/blob/main/docs/mcp-sources.md"
 ICON = 28
 MONOGRAM_COLOURS = ["#1fa463", "#3b82f6", "#a855f7", "#f97316", "#0ea5e9", "#e11d48", "#64748b"]
 
@@ -103,8 +104,14 @@ class SourcesPage(QWidget):
         self.add_btn.clicked.connect(lambda: self.show_form(True))
         head.addWidget(self.add_btn)
         v.addLayout(head)
-        v.addWidget(QLabel("Company documents Murmury reads for your calls, through MCP servers. Read-only, with "
-                           "your own sign-in.", objectName="muted", wordWrap=True))
+        self.help_text = QLabel(
+            f'Company documents Murmury reads for your calls, through MCP servers. Read-only, with your own sign-in. '
+            f'<a href="{GUIDE}">How to connect sources</a>.',
+            objectName="muted",
+            wordWrap=True,
+        )
+        self.help_text.setOpenExternalLinks(True)
+        v.addWidget(self.help_text)
         self.problem = QLabel("", objectName="bad", wordWrap=True)
         self.problem.hide()
         v.addWidget(self.problem)
