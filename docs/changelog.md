@@ -30,6 +30,9 @@ Cursor or n8n. They can read the questions and answers, and, if you allow it, th
 ask Murmury questions. Off by default; you allow each app. One line in the call window shows who is reading. See
 [Other apps follow the call](mcp-server.md).
 
+**Text size.** Small, Normal or Large text in the call window, in the answer style. See
+[Documents and answers](documents.md#answer-style).
+
 **Lively calls.** When people talk without long breaks, each question now gets its own card, and the answer already
 on screen stays. A question split by a pause is still answered whole. Before, a lively call could end up as one
 endless question on one card.

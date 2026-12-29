@@ -1,3 +1,4 @@
+import json
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -7,7 +8,9 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication
 
-from copilot.setup import Segmented, Switch, settings_store
+from copilot import managed, theme
+from copilot.answer import Style
+from copilot.setup import Segmented, SetupDialog, Switch, load_style, save_style, settings_store
 
 OPTIONS = [
     ("Talking points", "talking"),
@@ -178,3 +181,57 @@ def test_switch_size_is_34_by_20(make_switch, initial):
     assert switch.width() == 34
     assert switch.height() == 20
     assert switch.minimumSize() == switch.maximumSize() == QSize(34, 20)
+
+
+# -- text size ----------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def dialog(application, test_settings, monkeypatch, tmp_path):
+    monkeypatch.setattr(SetupDialog, "check_connection", lambda self: None)
+    monkeypatch.setattr(SetupDialog, "scan_services", lambda self: None)  # no service is asked for models
+    monkeypatch.setattr(theme, "watch", lambda callback: None)
+    monkeypatch.setenv("MURMURY_MANAGED_CONFIG", str(tmp_path / "none.json"))  # never the real managed.json
+    monkeypatch.setattr(managed, "_cached", None)
+    test_settings.clear()
+    test_settings.setValue("tour_done", "true")
+    save_style(test_settings, Style(text_size="large"))
+    made = SetupDialog()
+    yield made
+    made.close()
+    made.deleteLater()
+    application.processEvents()
+    test_settings.clear()
+    test_settings.sync()
+
+
+def test_the_setup_screen_shows_and_changes_the_saved_text_size(dialog, test_settings):
+    assert dialog.text_size.value() == "large"
+    dialog.text_size.buttons["small"].click()
+    save_style(test_settings, dialog.current_style())
+    assert load_style(test_settings).text_size == "small"
+
+
+def test_the_text_size_stays_with_a_length_preset(dialog):
+    dialog.apply_preset("Short")
+    assert dialog.current_style().say_words == 10
+    assert dialog.current_style().text_size == "large"
+
+
+def test_the_text_size_stays_with_a_new_call(dialog):
+    dialog.tone.set_value("cautious")
+    dialog.new_call()
+    assert dialog.current_style() == Style(text_size="large")
+
+
+@pytest.mark.parametrize("saved", [{"tone": "cautious"}, {"tone": "cautious", "text_size": "small"}])
+def test_the_text_size_stays_when_a_saved_call_opens(dialog, saved):
+    """Calls saved before this setting have no text size; later ones hold the size of that day."""
+    dialog.settings.setValue("calls", json.dumps([{"id": "one", "name": "Review", "style": saved}]))
+    dialog.open_call("one")
+    assert dialog.current_style() == Style(tone="cautious", text_size="large")
+
+
+def test_reset_puts_the_text_size_back_to_normal(dialog):
+    dialog.reset.click()
+    assert dialog.current_style() == Style()
