@@ -1044,6 +1044,12 @@ def test_genuinely_fabricated_number_still_fails():
         "Questa informazione non è specificata nei documenti.",
         "The documents do not state the warranty period.",
         "Not mentioned in the provided documents.",
+        "I documenti non parlano di un'app mobile.",
+        "I documenti non indicano prezzi in dollari.",
+        "I documenti non prevedono sconti pluriennali.",
+        "Die Dokumente erwähnen keinen Rabatt für Schulen.",
+        "Die Unterlagen nennen keine Garantie für die Software.",
+        "Die Dokumente enthalten keine Angaben zur Miete.",
     ],
 )
 def test_not_in_docs_accepts_canonical_absence_responses_including_non_dicono(answer_text):
@@ -1245,3 +1251,25 @@ def test_symmetric_lone_three_digit_group_handling():
     )
     assert s_bad.invented_numbers == ("22.050",)
     assert s_bad.right_answer is False
+
+
+@pytest.mark.parametrize(
+    "answer_text",
+    [
+        "Die Preisliste nennt 45 EUR pro Platz.",
+        "I documenti indicano 45 euro per posto.",
+        "Der Vertrag sieht eine Kündigungsfrist von 30 Tagen vor.",
+    ],
+)
+def test_not_in_docs_does_not_accept_positive_italian_or_german_answers(answer_text):
+    question = {
+        "question": "Wie viel kostet ein Platz?",
+        "kind": "not_in_docs",
+        "expected": "",
+        "numbers": [],
+        "source": [],
+        "follows": None,
+    }
+    sources = [material.Source(name="doc.md", kind="markdown", text="45 EUR pro Platz, 30 Tagen.")]
+    score = precision.score_answer(question, precision.Answer(question["question"], answer_text, 0.1, 0.2), sources)
+    assert score.not_in_docs is False
