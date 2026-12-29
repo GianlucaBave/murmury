@@ -128,4 +128,6 @@ def check_tag(tag: str, source: Source) -> bool:
             return False
         return heading_index(headings(source.text), wanted) is not None
 
-    return False
+    # Formats without a dedicated rule (e.g. email, icalendar) fall back to the
+    # filename check so valid citations stay clickable instead of turning plain.
+    return rest is not None and bool(source.text.strip())
