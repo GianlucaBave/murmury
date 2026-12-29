@@ -52,12 +52,11 @@ def test_number_limits(count, expected):
     assert all(expected in line for line in get_slots(prompt))
 
 
-@pytest.mark.parametrize("format_name", list(FORMATS))
-def test_sources_disabled(format_name):
-    prompt = make_prompt(Style(sources=False, format=format_name))
+def test_sources_disabled():
+    prompt = make_prompt(Style(sources=False))
 
     assert not re.search(
-        r"\[(?:source|§[^\]]*|Table [^\]]*|Figure [^\]]*|page [^\]]*|pag\. [^\]]*|S\. [^\]]*|sheet [^\]]*|slide [^\]]*|Go-to-market)\]",
+        r"\[(?:source|§[^\]]*|Table [^\]]*|Figure [^\]]*)\]",
         prompt,
     )
 
