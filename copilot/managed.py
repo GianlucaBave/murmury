@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 KEYS = {"provider", "address", "model", "allowed_providers", "ca_bundle", "locked", "block_outside_requests",
-        "mcp_servers", "mcp_server"}
+        "mcp_servers", "mcp_server", "quiet_when_unsure"}
 
 
 DOMAIN = "dev.murmury.app"  # the macOS bundle identifier, and the preference domain of its profile
@@ -67,6 +67,7 @@ class Managed:
     error: str = ""  # set when the file exists but is not valid: then nothing is allowed
     unknown: tuple[str, ...] = field(default=())  # keys we did not recognise, reported but not fatal
     source: str = FILE  # PROFILE, REGISTRY or FILE
+    quiet_when_unsure: bool | None = None  # None leaves the choice to the user
 
     def allows(self, provider_id: str) -> bool:
         return not self.error and provider_id in self.allowed
@@ -147,13 +148,13 @@ def _parse(data: object, where: str, source: str) -> Managed:
             if "tools" in server and (not isinstance(server["tools"], list)
                                       or not all(t in TOOLS for t in server["tools"])):
                 raise ValueError(f"mcp_server.tools must be a list of {', '.join(TOOLS)}")
-        for flag in ("locked", "block_outside_requests"):
+        for flag in ("locked", "block_outside_requests", "quiet_when_unsure"):
             if flag in data and not isinstance(data[flag], bool):
                 raise ValueError(f"{flag} must be true or false")
         return Managed(where, provider, address, str(data.get("model") or "").strip(), tuple(allowed),
                        ca_bundle, data.get("locked", True), data.get("block_outside_requests", True),
                        servers, server, unknown=tuple(sorted(k for k in set(data) - KEYS if not (source == PROFILE and str(k).startswith("Payload")))),
-                       source=source)
+                       source=source, quiet_when_unsure=data.get("quiet_when_unsure"))
     except ValueError as error:
         return Managed(where, error=f"{where}: {error}", source=source)
 

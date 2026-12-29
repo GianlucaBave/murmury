@@ -377,6 +377,7 @@ class Config:
     provider: str = providers.DEFAULT
     address: str = ""  # Ollama / LM Studio on another computer; empty: this computer
     material: dict | None = None  # from each connected source, what this call reads (call_sources.py)
+    quiet_when_unsure: bool = False
 
 
 def service_name(provider_id: str) -> str:
@@ -741,6 +742,9 @@ class SetupDialog(QDialog):
         self.prepare_n = QSpinBox(minimum=5, maximum=40, value=20, suffix=" questions")
         self.prepare_on.toggled.connect(self.prepare_n.setEnabled)
         call.add("Prepare likely questions first", self.prepare_n, self.prepare_on)
+        self.quiet_when_unsure = Switch()
+        self.quiet_when_unsure.setAccessibleName("Stay quiet when unsure")
+        call.add("Stay quiet when unsure", self.quiet_when_unsure)
         left.addWidget(call)
         left.addStretch(1)
 
@@ -968,6 +972,13 @@ class SetupDialog(QDialog):
             self.settings.remove(key)
         if text := self.settings.value("situation"):
             self.situation.setText(text)
+        forced = self.managed.quiet_when_unsure if self.managed else None
+        if forced is None:
+            self.quiet_when_unsure.setChecked(self.settings.value("quiet_when_unsure", "false") == "true")
+        else:
+            self.quiet_when_unsure.setChecked(forced)
+            self.quiet_when_unsure.setEnabled(False)
+            self.quiet_when_unsure.setToolTip("Set by your organization")
         self.prepare_on.setChecked(self.settings.value("prepare_on", "false") == "true")
         self.prepare_n.setValue(int(self.settings.value("prepare_n", 20)))
         self.prepare_n.setEnabled(self.prepare_on.isChecked())
@@ -987,6 +998,11 @@ class SetupDialog(QDialog):
             fixed = self.managed_address(config.provider)
             config.address = fixed if fixed is not None else str(self.settings.value(f"address_{config.provider}") or "")
         config.material = self.call_sources.choices()
+        if self.managed and self.managed.quiet_when_unsure is not None:
+            config.quiet_when_unsure = self.managed.quiet_when_unsure
+        else:
+            config.quiet_when_unsure = self.quiet_when_unsure.isChecked()
+            self.settings.setValue("quiet_when_unsure", str(config.quiet_when_unsure).lower())
         if config.provider != "anthropic":
             config.prepare = 0  # preparing answers uses Anthropic's separate question check
         save_style(self.settings, config.style)

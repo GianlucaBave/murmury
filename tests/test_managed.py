@@ -122,6 +122,7 @@ def test_unknown_keys_are_reported_not_fatal(tmp_path, monkeypatch):
     ({"provider": "custom"}, "needs an address"),
     ({"provider": "custom", "address": "ftp://llm.example.com"}, "http://"),
     ({"provider": "ollama", "allowed_providers": "ollama"}, "allowed_providers"),
+    ({"provider": "ollama", "quiet_when_unsure": "false"}, "quiet_when_unsure must be true or false"),
     ({"provider": "ollama", "locked": "yes"}, "locked must be true or false"),
     ({"provider": "custom", "address": "https://llm.example.com", "ca_bundle": "/no/such/ca.pem"}, "ca_bundle not found"),
 ])
@@ -186,6 +187,34 @@ def dialog_factory(monkeypatch):
         d.deleteLater()
     app.processEvents()
     store.clear()
+
+
+def test_quiet_when_unsure_defaults_off_and_remembers_the_choice(dialog_factory):
+    dialog = dialog_factory()
+    assert dialog.quiet_when_unsure.isEnabled()
+    assert not dialog.config().quiet_when_unsure
+    dialog.quiet_when_unsure.click()
+    assert dialog.config().quiet_when_unsure
+    assert dialog_factory().quiet_when_unsure.isChecked()
+
+
+@pytest.mark.parametrize("forced", [True, False])
+def test_it_can_force_quiet_when_unsure_without_replacing_the_preference(tmp_path, monkeypatch, dialog_factory, forced):
+    from copilot.setup import settings_store
+
+    settings_store().setValue("quiet_when_unsure", str(not forced).lower())
+    write(tmp_path, monkeypatch, {"provider": "ollama", "locked": False, "quiet_when_unsure": forced})
+    dialog = dialog_factory()
+    assert not managed.load().unknown
+    assert not dialog.quiet_when_unsure.isEnabled()
+    dialog.quiet_when_unsure.click()
+    assert dialog.quiet_when_unsure.isChecked() is forced
+    assert dialog.config().quiet_when_unsure is forced
+
+    write(tmp_path, monkeypatch, {"provider": "ollama"})
+    restored = dialog_factory()
+    assert restored.quiet_when_unsure.isEnabled()
+    assert restored.quiet_when_unsure.isChecked() is (not forced)
 
 
 def test_locked_own_server_on_the_setup_screen(tmp_path, monkeypatch, dialog_factory):
