@@ -28,6 +28,7 @@ class Style:
     language: str = ""        # empty: the language of the question
     extra: str = ""           # the user's own instructions
     format: str = "talking"   # talking (spoken sentences), facts (label: data), script (read as is)
+    text_size: str = "normal"  # small, normal, large: the call window's text, not part of the prompt
 
 
 PRESETS = {

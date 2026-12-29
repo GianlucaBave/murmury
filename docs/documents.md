@@ -81,6 +81,7 @@ Choose how the cards look. A live preview on the setup screen shows the shape of
 | Format | **Talking points**: short sentences to say. **Key facts**: a label and a figure per line. **Script**: the whole answer, to read as is. |
 | Length | **Short**, **Standard** or **Detailed**: how many words the first line has and how many lines follow. |
 | Tone | **Confident** (defends your plan), **Neutral** (states the facts evenly) or **Cautious** (says what is measured, estimated or forecast, and the main limit). |
+| Text size | **Small**, **Normal** or **Large** text in the call window. It stays as you set it when you open another call. |
 | Language | The language of the question, or always English, Italian, German, French or Spanish. |
 | Sources | Show or hide the source at the end of each line. |
 | How to answer | Your own rules, in your words, such as "always give prices without VAT". They are followed unless they conflict with accuracy. |

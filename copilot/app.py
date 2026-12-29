@@ -98,6 +98,18 @@ def parse_source_link(link: str) -> tuple[int, str, str] | None:
 MAX_LINES = 3  # fact lines a card shows under the SAY line: the answer style's limit, set at start
 ANSWERED = threading.Event()  # set once a card is shown: the next setup screen may then ask for a star
 FORMAT = "talking"  # the answer style's format: "script" lines show as one paragraph, the others as bullets
+TEXT_SCALES = {"small": 0.9, "normal": 1.0, "large": 1.2}
+TEXT_SIZE = "normal"  # the answer style's text size, set at start
+
+
+def px(size: int) -> int:
+    """A font size of this window at the chosen text size, in whole pixels."""
+    return round(size * TEXT_SCALES.get(TEXT_SIZE, 1.0))
+
+
+def sized(css: str) -> str:
+    """The stylesheet with its font sizes at the chosen text size; padding and borders stay as they are."""
+    return re.sub(r"font-size: (\d+)px", lambda size: f"font-size: {px(int(size.group(1)))}px", css)
 
 
 def card_lines(text: str) -> list[str]:
@@ -126,7 +138,7 @@ def answer_html(text: str, source_paths: list[Path] | None = None) -> str:
     head, items = "", []
     for line in card_lines(text):
         if line.upper().startswith("SAY:"):
-            head = f'<p style="font-size:15px; font-weight:600; color:{c['text']}; margin:0 0 6px 0;">{html.escape(line[4:].strip(), quote=False)}</p>'
+            head = f'<p style="font-size:{px(15)}px; font-weight:600; color:{c['text']}; margin:0 0 6px 0;">{html.escape(line[4:].strip(), quote=False)}</p>'
             continue
         line = line.lstrip("-•* ").strip()
         ref = REF.search(line)
@@ -144,9 +156,9 @@ def answer_html(text: str, source_paths: list[Path] | None = None) -> str:
         if index is not None:
             href = f"murmury-source:{index}?tag={quote(ref.group(1), safe='')}&line={quote(plain, safe='')}"
             tag = (f' <a href="{html.escape(href)}" style="color:{c["link"]}; text-decoration:underline;">'
-                   f'<span style="background:{c["tag_bg"]}; font-size:11px;">{tag_text}</span></a>')
+                   f'<span style="background:{c["tag_bg"]}; font-size:{px(11)}px;">{tag_text}</span></a>')
         else:
-            tag = (f' <span style="color:{c["tag_fg"]}; background:{c["tag_bg"]}; font-size:11px;">{tag_text}</span>'
+            tag = (f' <span style="color:{c["tag_fg"]}; background:{c["tag_bg"]}; font-size:{px(11)}px;">{tag_text}</span>'
                    if ref else "")
         items.append((body, tag))
     if FORMAT == "script":  # one paragraph, read on from the SAY line
@@ -587,7 +599,7 @@ class Window(QWidget):
     MAX_CARDS = 30  # older answers drop off; nothing is written to disk
 
     def apply_theme(self) -> None:
-        self.setStyleSheet(theme.fill(STYLE))
+        self.setStyleSheet(theme.fill(sized(STYLE)))
         theme.refresh_native(self)
         for card, (_, _, label, _) in getattr(self, "cards", {}).items():  # answers carry inline colours
             if self.plain.get(card):
@@ -930,9 +942,10 @@ def main(argv: list[str] | None = None) -> None:
         args.model = (args.model or fixed_model or settings_store().value(f"model_{args.provider}")
                       or "claude-sonnet-5-5")
         args.address = args.address or settings_store().value(f"address_{args.provider}") or ""
-    global MAX_LINES, FORMAT
+    global MAX_LINES, FORMAT, TEXT_SIZE
     MAX_LINES = args.style.lines
     FORMAT = args.style.format
+    TEXT_SIZE = args.style.text_size
 
     bridge = Bridge()
     ready = threading.Event()

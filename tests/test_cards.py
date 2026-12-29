@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -8,9 +9,10 @@ from copilot.app import answer_html, card_lines
 
 @pytest.fixture(autouse=True)
 def bullet_cards_of_three_facts(monkeypatch):
-    """Both are set from the answer style at start: fixed here so no test depends on the defaults."""
+    """All are set from the answer style at start: fixed here so no test depends on the defaults."""
     monkeypatch.setattr(app, "MAX_LINES", 3)
     monkeypatch.setattr(app, "FORMAT", "talking")
+    monkeypatch.setattr(app, "TEXT_SIZE", "normal")
 
 
 def bold(card: str) -> list[str]:
@@ -129,3 +131,44 @@ def test_escaping_leaves_the_number_of_the_fact_bold():
     card = answer_html("- <em>Up</em> 12% & rising")
     assert "&lt;em&gt;Up&lt;/em&gt;" in card and "&amp; rising" in card
     assert bold(card) == ["12%"]
+
+
+# -- text size ----------------------------------------------------------------------------------
+
+CARD = "SAY: We grew.\n- Revenue is up [plan.pdf]\n- Costs are flat [other.pdf]"
+
+
+def font_sizes(text: str) -> list[int]:
+    return [int(size) for size in re.findall(r"font-size: ?(\d+)px", text)]
+
+
+@pytest.mark.parametrize("size", ["normal", "unknown"])
+def test_normal_text_has_the_sizes_the_window_always_had(monkeypatch, size):
+    monkeypatch.setattr(app, "TEXT_SIZE", size)
+    assert app.sized(app.STYLE) == app.STYLE
+    assert font_sizes(app.STYLE) == [11, 12, 14, 11, 12, 14, 11, 11, 11, 12, 13]
+    # a source that opens (its document is loaded) and one that does not are written in two places
+    card = answer_html(CARD, [Path("plan.pdf"), Path("notes.pdf")])
+    assert card.count("<a ") == 1
+    assert font_sizes(card) == [15, 11, 11]
+
+
+@pytest.mark.parametrize(("size", "sheet", "card"), [
+    ("small", [10, 11, 13, 10, 11, 13, 10, 10, 10, 11, 12], [14, 10, 10]),
+    ("large", [13, 14, 17, 13, 14, 17, 13, 13, 13, 14, 16], [18, 13, 13]),
+])
+def test_every_font_size_follows_the_text_size(monkeypatch, size, sheet, card):
+    monkeypatch.setattr(app, "TEXT_SIZE", size)
+    assert font_sizes(app.sized(app.STYLE)) == sheet
+    assert font_sizes(answer_html(CARD, [Path("plan.pdf"), Path("notes.pdf")])) == card
+
+
+def test_only_font_sizes_change_with_the_text_size(monkeypatch):
+    normal_sheet, normal_card = app.STYLE, answer_html(CARD)
+    monkeypatch.setattr(app, "TEXT_SIZE", "large")
+
+    def without_sizes(text: str) -> str:
+        return re.sub(r"font-size: ?\d+px", "", text)
+
+    assert without_sizes(app.sized(app.STYLE)) == without_sizes(normal_sheet)
+    assert without_sizes(answer_html(CARD)) == without_sizes(normal_card)

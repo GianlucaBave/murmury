@@ -124,6 +124,7 @@ a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>"""
 
 TONE_LABELS = [("Confident", "confident"), ("Neutral", "neutral"), ("Cautious", "cautious")]
 FORMAT_LABELS = [("Talking points", "talking"), ("Key facts", "facts"), ("Script", "script")]
+TEXT_SIZE_LABELS = [("Small", "small"), ("Normal", "normal"), ("Large", "large")]
 LANGUAGES = [("Same as question", ""), ("English", "English"), ("Italian", "Italian"), ("German", "German"),
              ("French", "French"), ("Spanish", "Spanish")]
 
@@ -1175,7 +1176,8 @@ class SetupDialog(QDialog):
         self.paths_ = []
         self.situation.setText("")
         self.vocabulary.setText("")
-        self.set_style(Style())  # a new call starts from the standard style, without another call's rules
+        # a new call starts from the standard style, without another call's rules; the text size is about the screen
+        self.set_style(Style(text_size=self.current_style().text_size))
         self.call_note.setText("")
         self.delete_call_btn.setVisible(False)
         self._saved_state = None
@@ -1200,7 +1202,9 @@ class SetupDialog(QDialog):
         self.situation.setText(call.get("situation", ""))
         self.vocabulary.setText(call.get("vocabulary", ""))
         if style := call.get("style"):
-            self.set_style(Style(**{k: v for k, v in style.items() if k in STYLE_KEYS}))
+            saved = {k: v for k, v in style.items() if k in STYLE_KEYS}
+            saved["text_size"] = self.current_style().text_size  # about the screen, not about the call
+            self.set_style(Style(**saved))
         provider_id = providers.provider(call.get("provider")).id
         # the call's own model; the Model page is not touched (it holds the default for new calls)
         self.set_call_choice((provider_id, call["model"]) if call.get("model") else self.default_choice())
@@ -1677,6 +1681,10 @@ class SetupDialog(QDialog):
         self.tone = Segmented(TONE_LABELS)
         self.tone.changed.connect(lambda _: self.style_changed())
         group.add("Tone", self.tone)
+        self.text_size = Segmented(TEXT_SIZE_LABELS)
+        self.text_size.setToolTip("How large the text is in the call window")
+        self.text_size.changed.connect(lambda _: self.style_changed())
+        group.add("Text size", self.text_size)
         self.say_words = Slider(5, 30, "word", "words")
         group.add("Main sentence", self.say_words)
         self.lines = Slider(1, 6, "line", "lines")
@@ -1700,7 +1708,7 @@ class SetupDialog(QDialog):
     def apply_preset(self, name: str) -> None:
         current, p = self.current_style(), PRESETS[name]
         self.set_style(Style(p.say_words, p.lines, p.line_words, p.numbers, current.sources, current.tone,
-                             current.language, current.extra, current.format))
+                             current.language, current.extra, current.format, current.text_size))
 
     def set_style(self, style: Style) -> None:
         self._loading = True
@@ -1711,6 +1719,7 @@ class SetupDialog(QDialog):
         self.sources.setChecked(style.sources)
         self.tone.set_value(style.tone)
         self.format.set_value(style.format)
+        self.text_size.set_value(style.text_size)
         self.language.setCurrentIndex(max(self.language.findData(style.language), 0))
         self.extra.setText(style.extra)
         self._loading = False
@@ -1719,7 +1728,8 @@ class SetupDialog(QDialog):
     def current_style(self) -> Style:
         return Style(self.say_words.value(), self.lines.value(), self.line_words.value(), self.numbers.value(),
                      self.sources.isChecked(), self.tone.value() or "confident", self.language.currentData(),
-                     self.extra.text().strip(), self.format.value() or "talking")
+                     self.extra.text().strip(), self.format.value() or "talking",
+                     self.text_size.value() or "normal")
 
     def style_changed(self) -> None:
         if getattr(self, "_loading", False):
@@ -1766,7 +1776,8 @@ class SetupDialog(QDialog):
                 label.setText(text)
                 label.setVisible(True)
 
-STYLE_KEYS = ("say_words", "lines", "line_words", "numbers", "sources", "tone", "language", "extra", "format")
+STYLE_KEYS = ("say_words", "lines", "line_words", "numbers", "sources", "tone", "language", "extra", "format",
+              "text_size")
 
 
 def load_style(settings: QSettings | None = None) -> Style:
@@ -1782,6 +1793,8 @@ def load_style(settings: QSettings | None = None) -> Style:
             values[key] = (str(raw).lower() == "true") if kind is bool else kind(raw)
         except (TypeError, ValueError):
             continue
+    if values.get("text_size") not in dict((v, label) for label, v in TEXT_SIZE_LABELS):
+        values.pop("text_size", None)  # a value this version does not know: Normal
     return Style(**values)
 
 
