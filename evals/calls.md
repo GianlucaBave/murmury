@@ -34,7 +34,13 @@ uv run --no-project evals/render_calls.py ../murmury-audio
 ```
 
 Each WAV contains three turns. The suffix is the one-based first turn.
-The seed defaults to 223. Voices can drift between clips. Listen for dropped
+The default uses seed 223 except for five selected takes listed in
+`render_calls.py`. Use `--dry-run` to inspect each seed and prompt, or
+`--seed` to override all seeds. For counter-07, grant-10 and move-13,
+the renderer omits repeated speaker tags and any laughter cues to avoid
+distortion. The labelled fixture turns stay unchanged. The archive manifest
+records the generation prompt in `text` and the original in `source_text`.
+Output can vary across hardware and PyTorch versions. Voices can drift between clips. Listen for dropped
 words, cut-off audio and speaker swaps before sharing a download link.
 Keep the audio outside Git. The scripts simulate interruptions in text,
 without mixing background noise or overlapping tracks.

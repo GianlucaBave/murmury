@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from evals import skip
-from evals.render_calls import prompts
+from evals.render_calls import prompts, rendering
 
 ROOT = Path(__file__).resolve().parents[1] / "evals" / "fixtures"
 CALLS = {p.stem.removeprefix("call-"): p for p in ROOT.glob("call-*.json")}
@@ -95,3 +95,21 @@ def test_dia_prompts():
         assert " ".join(text for _, text in clips) == " ".join(
             f"[{r['speaker']}] {r['line']}" for r in read(path)["lines"]
         )
+
+
+
+def test_selected_call_takes():
+    clips = {name: rendering(name, text)[1:]
+             for key, path in CALLS.items() if key.startswith("en-")
+             for name, text in prompts(path)}
+    assert len(clips) == 20
+    assert clips["call-en-counter-07.wav"] == (
+        "[S1] Graphite it is. Why do we even pay for color samples? [S2] Ask the architect.", 100)
+    assert clips["call-en-move-13.wav"] == (
+        "[S1] Someone who's out of bubble wrap. Is the base weighted? [S2] Yeah, put that end down first.", 55)
+    text, seed = clips["call-en-grant-10.wav"]
+    assert seed == 2026 and text.count("[S1]") == 1 and text.endswith("What ships with the lamp?")
+    assert clips["call-en-move-07.wav"][1] == 567
+    assert clips["call-en-studio-04.wav"][1] == 789
+    assert clips["call-en-studio-01.wav"][1] == 223
+    assert rendering("call-en-move-13.wav", "[S1] Hi", 0)[2] == 0

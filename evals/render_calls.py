@@ -6,10 +6,39 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MODEL = "nari-labs/Dia-1.6B-0626"
+
+
+# Selected English takes. Keep the evaluation text and speaker labels intact.
+TAKES = {
+    "call-en-counter-07.wav": 100,
+    "call-en-grant-10.wav": 2026,
+    "call-en-move-07.wav": 567,
+    "call-en-move-13.wav": 55,
+    "call-en-studio-04.wav": 789,
+}
+SIMPLIFIED = {"call-en-counter-07.wav", "call-en-grant-10.wav", "call-en-move-13.wav"}
+
+
+def rendering(name, text, seed=None):
+    if name in SIMPLIFIED:
+        # These takes used one tag per speaker change and no laugh cues.
+        parts = re.split(r"(\[S[12]\])", text.replace("(laughs)", ""))
+        previous = None
+        for i in range(1, len(parts), 2):
+            speaker = parts[i]
+            if speaker == previous:
+                parts[i] = ""
+            previous = speaker
+        text = "".join(parts).strip()
+        # The first grant retry kept the spaces around removed speaker tags.
+        if name != "call-en-grant-10.wav":
+            text = " ".join(text.split())
+    return name, text, TAKES.get(name, 223) if seed is None else seed
 
 
 def prompts(path):
@@ -27,14 +56,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--dry-run", action="store_true", help="print prompts without loading Dia")
-    parser.add_argument("--seed", type=int, default=223)
+    parser.add_argument("--seed", type=int, help="override all selected seeds")
     args = parser.parse_args()
-    clips = [clip for path in sorted(FIXTURES.glob("call-en-*.json")) for clip in prompts(path)]
+    clips = [rendering(name, text, args.seed)
+             for path in sorted(FIXTURES.glob("call-en-*.json"))
+             for name, text in prompts(path)]
     if not clips:
         parser.error("No English calls found")
     if args.dry_run:
-        for name, text in clips:
-            print(name, text)
+        for name, text, seed in clips:
+            print(name, seed, text)
         return
 
     import torch
@@ -45,8 +76,8 @@ def main():
     processor = AutoProcessor.from_pretrained(MODEL)
     model = DiaForConditionalGeneration.from_pretrained(MODEL).to(device).eval()
     with torch.inference_mode():
-        for name, text in clips:
-            set_seed(args.seed)
+        for name, text, seed in clips:
+            set_seed(seed)
             inputs = processor(text=[text], padding=True, return_tensors="pt").to(device)
             tokens = model.generate(**inputs, max_new_tokens=3000)
             audio = processor.batch_decode(tokens)
