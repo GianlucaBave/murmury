@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Lass uns die Bestellung kurz zusammen durchgehen.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ich les nur die Spalten vor, „Artikel, Stückpreis, Steuer“.",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Lass uns die Bestellung kurz zusammen durchgehen."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Den Artikel hab ich, der Rest ist leer.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ich les nur die Spalten vor, „Artikel, Stückpreis, Steuer“."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Sag mir bitte noch, was eine Lumo in Dollar kostet, dann kann ich den Antrag abschicken bevor der Einkauf zumacht.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Den Artikel hab ich, der Rest ist leer."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Hundertzwanzig pro Stück.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Sag mir bitte noch, was eine Lumo in Dollar kostet, dann kann ich den Antrag abschicken bevor der Einkauf zumacht."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Ist die Steuer bei dem Preis schon mit…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Hundertzwanzig pro Stück."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Nee, kommt obendrauf.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ist die Steuer bei dem Preis schon mit…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Bin ich noch zu hören, hier poppt ständig so eine Meldung auf?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Nee, kommt obendrauf."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ja, alles gut.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Bin ich noch zu hören, hier poppt ständig so eine Meldung auf?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Als ob wir nicht schon genug Formulare hätten, oder?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Ja, alles gut."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Jetzt fehlt noch das Zubehör.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Als ob wir nicht schon genug Formulare hätten, oder?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Was ist bei der Lumo außer der Lampe dabei?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Jetzt fehlt noch das Zubehör."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ein Kabel und eine Kurzanleitung.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Was ist bei der Lumo außer der Lampe dabei?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Hörst du mich, welchen Anschluss hat das mitgelieferte Kabel, ich muss hier einen auswählen?",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "Ein Kabel und eine Kurzanleitung."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "USB-C, mit Bindestrich.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Hörst du mich, welchen Anschluss hat das mitgelieferte Kabel, ich muss hier einen auswählen?"
+    }
+  ]
+}

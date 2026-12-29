@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "È arrivato il pacco in portineria, l'ho aperto adesso.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Tieni il cartone che magari ci serve.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "È arrivato il pacco in portineria, l'ho aperto adesso."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Sull'etichetta leggo «Lumo L2, grafite».",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Tieni il cartone che magari ci serve."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Prima che butti via la carta mi dici cosa dovrei trovare nella scatola, così se manca qualcosa richiamo subito il corriere.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Sull'etichetta leggo «Lumo L2, grafite»."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Lampada, cavetto e la guida rapida.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Prima che butti via la carta mi dici cosa dovrei trovare nella scatola, così se manca qualcosa richiamo subito il corriere."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "La guida c'è, il cavo era sotto.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Lampada, cavetto e la guida rapida."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Scusa, col fruscio della carta mi senti ancora?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "La guida c'è, il cavo era sotto."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sì, ma piano.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Scusa, col fruscio della carta mi senti ancora?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "L’attacco del cavo in dotazione, è USB…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Sì, ma piano."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sulla scheda dice USB-C.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "L’attacco del cavo in dotazione, è USB…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ma quanto è lungo il cavo in dotazione, che la presa è dietro il bancone?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Sulla scheda dice USB-C."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Un metro e mezzo.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ma quanto è lungo il cavo in dotazione, che la presa è dietro il bancone?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "E adesso chi lo sposta il bancone?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Un metro e mezzo."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Dai, passa dietro.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "E adesso chi lo sposta il bancone?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ah, prima che chiudi, quanti watt assorbe la Lumo?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Dai, passa dietro."
+    }
+  ]
+}

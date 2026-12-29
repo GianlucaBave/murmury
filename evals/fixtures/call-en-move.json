@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Hey, I'm packing up the sample desk.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Hang on, don't tape it shut.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Hey, I'm packing up the sample desk."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Am I coming through, I just switched to the van speaker.",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Hang on, don't tape it shut."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Yep, go ahead.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Am I coming through, I just switched to the van speaker."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "The movers want to know how much the lamp weighs and I'm out here with a bathroom scale that won't even switch on.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Yep, go ahead."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "The sheet says \"weight, one point one kilograms\".",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "The movers want to know how much the lamp weighs and I'm out here with a bathroom scale that won't even switch on."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Oh, good, I can carry that.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "The sheet says \"weight, one point one kilograms\"."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "That arm on the Lumo, can you bend it or does it…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Oh, good, I can carry that."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "It bends, yeah.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "That arm on the Lumo, can you bend it or does it…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "How tall is it with the arm straight up, just in case we ship it standing?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "It bends, yeah."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Forty-two centimeters.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "How tall is it with the arm straight up, just in case we ship it standing?"
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Who packs a lamp upright anyway?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Forty-two centimeters."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "(laughs) Someone who's out of bubble wrap.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Who packs a lamp upright anyway?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Is the base weighted?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "(laughs) Someone who's out of bubble wrap."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Yeah, put that end down first.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Is the base weighted?"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Can you hear me over the fan, or should I kill it?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Leave it, it's boiling in there.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Can you hear me over the fan, or should I kill it?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "I'm reading the caption here, \"How bright is the Lumo?\"",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Leave it, it's boiling in there."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Yeah, lose the caption.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "I'm reading the caption here, \"How bright is the Lumo?\""
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Fine, I'll just say the number.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Yeah, lose the caption."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "So at full brightness we're talking how many lumens again, like…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Fine, I'll just say the number."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Eight hundred.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "So at full brightness we're talking how many lumens again, like…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "I need to know if we can dim the lamp because the last time we filmed this the page was just a white rectangle and we had to shoot it twice.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Eight hundred."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Yeah, you can turn it down.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "I need to know if we can dim the lamp because the last time we filmed this the page was just a white rectangle and we had to shoot it twice."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Who needs another reshoot, right?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Yeah, you can turn it down."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "(laughs) Please, no.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Who needs another reshoot, right?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "What's the coolest setting in kelvin?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "(laughs) Please, no."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Six thousand.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "What's the coolest setting in kelvin?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "You still with me, what's the warm end of that range, I'll put both numbers on screen.",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "Six thousand."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Twenty-seven hundred, and that's a wrap.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "You still with me, what's the warm end of that range, I'll put both numbers on screen."
+    }
+  ]
+}

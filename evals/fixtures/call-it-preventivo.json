@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Allora, mi sentite o sto parlando al portatile chiuso?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Ti sentiamo, vai.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Allora, mi sentite o sto parlando al portatile chiuso?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ho qui il preventivo per la sala studio e mi manca proprio la riga delle lampade.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ti sentiamo, vai."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Mi servirebbe il prezzo della Lumo, al pezzo, così intanto compilo la colonna e poi facciamo i conti.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Ho qui il preventivo per la sala studio e mi manca proprio la riga delle lampade."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Leggo qui, «centoventi dollari a lampada».",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Mi servirebbe il prezzo della Lumo, al pezzo, così intanto compilo la colonna e poi facciamo i conti."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "E in quei centoventi le tasse sono già…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Leggo qui, «centoventi dollari a lampada»."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Aspetta, sotto dice escluse.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "E in quei centoventi le tasse sono già…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "E ti pareva che fosse così semplice?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Aspetta, sotto dice escluse."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Va be', il totale lo lascio a te.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "E ti pareva che fosse così semplice?"
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Un attimo che mi chiamano dalla reception.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Va be', il totale lo lascio a te."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Pronto, ci sei ancora, senti, in che colori la fanno la Lumo che devo chiudere anche quella casella?",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "Un attimo che mi chiamano dalla reception."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Grafite, e poi c'è il bianco opaco.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Pronto, ci sei ancora, senti, in che colori la fanno la Lumo che devo chiudere anche quella casella?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Segno grafite allora.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Grafite, e poi c'è il bianco opaco."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "E il cavo USB lo dobbiamo comprare a parte?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Segno grafite allora."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "No, te lo danno loro.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "E il cavo USB lo dobbiamo comprare a parte?"
+    }
+  ]
+}

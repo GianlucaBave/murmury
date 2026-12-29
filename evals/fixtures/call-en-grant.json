@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "I'm just reading the form, \"Does the price include tax?\"",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Skip down a bit, you're in the example.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "I'm just reading the form, \"Does the price include tax?\""
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Oh, right, here's our row.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Skip down a bit, you're in the example."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "I'm trying to figure out what one Lumo costs before tax so I can split this between the two grants while I've got both tabs open.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Oh, right, here's our row."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "A hundred and twenty dollars.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "I'm trying to figure out what one Lumo costs before tax so I can split this between the two grants while I've got both tabs open."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Sorry, did my mic cut out halfway through that?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "A hundred and twenty dollars."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "No, I got the number.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Sorry, did my mic cut out halfway through that?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "And the tax on that sticker price, is it already…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "No, I got the number."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "No, that's extra.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "And the tax on that sticker price, is it already…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "How many times can they ask the same thing?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "No, that's extra."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "There's a box for accessories too.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "How many times can they ask the same thing?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "What ships with the lamp?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "There's a box for accessories too."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "USB-C cable and a little quick start card.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "What ships with the lamp?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Can you hear me now, how long is that cable, I'm putting in a request for an extension if it's short.",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "USB-C cable and a little quick start card."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "A meter and a half.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Can you hear me now, how long is that cable, I'm putting in a request for an extension if it's short."
+    }
+  ]
+}

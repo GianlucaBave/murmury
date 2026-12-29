@@ -1,0 +1,44 @@
+# Conversational calls
+
+Each `fixtures/call-*.json` is one two-person call about the Lumo L2.
+Pass its path to `evals.skip.load`. The first turn has empty context.
+Every other turn carries only the preceding utterance, even if the same
+speaker keeps talking. Speaker IDs restart at each call.
+
+| Language | Calls | Turns | Answer | Skip |
+| --- | ---: | ---: | ---: | ---: |
+| Italian | 4 | 60 | 15 | 45 |
+| German | 4 | 60 | 15 | 45 |
+| English | 4 | 60 | 16 | 44 |
+
+Label the speaker's intent. Reading a question from a slide is a skip.
+A cut-off request can need an answer, even without a question mark.
+An audio check counts as an answer only if the turn also asks about the lamp.
+The numbered key in the tests records a cue and a supporting passage for
+each answer. Recheck meaning by hand when editing a turn.
+
+## English audio
+
+From the repository root, preview the prompts without downloading weights:
+
+```sh
+python3 evals/render_calls.py --dry-run ../murmury-audio
+```
+
+To synthesize, use the script's isolated dependencies. The first run downloads
+[Nari Labs Dia 1.6B 0626](https://huggingface.co/nari-labs/Dia-1.6B-0626)
+(Apache-2.0). Prefer a CUDA machine. CPU generation can be slow.
+
+```sh
+uv run --no-project evals/render_calls.py ../murmury-audio
+```
+
+Each WAV contains three turns. The suffix is the one-based first turn.
+The seed defaults to 223. Voices can drift between clips. Listen for dropped
+words, cut-off audio and speaker swaps before sharing a download link.
+Keep the audio outside Git. The scripts simulate interruptions in text,
+without mixing background noise or overlapping tracks.
+
+Italian and German remain text-only pending agreement on
+[Qwen3-TTS 0.6B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice)
+(Apache-2.0), which supports both languages.

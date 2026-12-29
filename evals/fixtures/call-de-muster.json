@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Das Muster steht jetzt bei mir auf der Fensterbank.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ach, das ist schon da.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Das Muster steht jetzt bei mir auf der Fensterbank."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Ja, seit gestern, ich schick dir gleich ein Bild.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ach, das ist schon da."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Moment, hörst du mich trotz der Bohrmaschine nebenan?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Ja, seit gestern, ich schick dir gleich ein Bild."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Geht schon.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Moment, hörst du mich trotz der Bohrmaschine nebenan?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Ich frag mich, welche Farben wir bei der Lumo zur Auswahl haben, auf deinem Bild sieht der Fuß fast schwarz aus und das passt hier hinten überhaupt nicht.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Geht schon."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ich les mal vor, „mattweiß oder grafit“.",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Ich frag mich, welche Farben wir bei der Lumo zur Auswahl haben, auf deinem Bild sieht der Fuß fast schwarz aus und das passt hier hinten überhaupt nicht."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Dann nehm ich weiß.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ich les mal vor, „mattweiß oder grafit“."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Und der Arm, ist der starr oder lässt der sich…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Dann nehm ich weiß."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Den kannst du biegen.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Und der Arm, ist der starr oder lässt der sich…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Na also, geht doch, oder?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Den kannst du biegen."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ich stell sie mal an die Kante.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Na also, geht doch, oder?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Hat die einen beschwerten Fuß?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Ich stell sie mal an die Kante."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ja, deshalb ist die so schwer.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Hat die einen beschwerten Fuß?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Wie viel wiegt die komplette Lampe denn genau?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Ja, deshalb ist die so schwer."
+    }
+  ]
+}

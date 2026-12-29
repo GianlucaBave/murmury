@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Moin, ich hab gleich Übergabe, ich mach's kurz.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Hört ihr mich hinten auch oder soll ich näher ans Mikro?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Moin, ich hab gleich Übergabe, ich mach's kurz."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Passt, leg los.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Hört ihr mich hinten auch oder soll ich näher ans Mikro?"
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Auf der Folie steht „Lumo L2, LED-Schreibtischleuchte“.",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Passt, leg los."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Für die Nachtschicht müsste ich wissen, ob man das Licht runterdrehen kann, sonst spiegelt sich das wieder im Monitor und wir haben denselben Ärger.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Auf der Folie steht „Lumo L2, LED-Schreibtischleuchte“."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ja, die ist dimmbar.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Für die Nachtschicht müsste ich wissen, ob man das Licht runterdrehen kann, sonst spiegelt sich das wieder im Monitor und wir haben denselben Ärger."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Und wenn ich die ganz aufdrehe, wie viel Lumen kommen da…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Ja, die ist dimmbar."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Achthundert, warte, ja, achthundert.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Und wenn ich die ganz aufdrehe, wie viel Lumen kommen da…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Wer braucht denn nachts das volle Flutlicht?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Achthundert, warte, ja, achthundert."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Zum Putzen vielleicht.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Wer braucht denn nachts das volle Flutlicht?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Wie warm krieg ich das Licht, also was ist die untere Grenze in Kelvin?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Zum Putzen vielleicht."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Zweitausendsiebenhundert.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Wie warm krieg ich das Licht, also was ist die untere Grenze in Kelvin?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Das schreib ich an den Rand.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Zweitausendsiebenhundert."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Seid ihr noch dran, wie viel Watt zieht die Lampe eigentlich, das Feld ist bei mir noch rot?",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "Das schreib ich an den Rand."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Neun, dann kannst du speichern.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Seid ihr noch dran, wie viel Watt zieht die Lampe eigentlich, das Feld ist bei mir noch rot?"
+    }
+  ]
+}

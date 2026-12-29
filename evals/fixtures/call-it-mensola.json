@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Oh, ho preso il metro, tienimi un secondo la linea.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ho il viva voce, arriva la voce fin lì o cambio stanza?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Oh, ho preso il metro, tienimi un secondo la linea."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Vai tranquilla, ti sento.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ho il viva voce, arriva la voce fin lì o cambio stanza?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Qui sotto la mensola ci passano quaranta centimetri e volevo capire quanto fa la lampada col braccio tutto su perché se tocca la spostiamo.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Vai tranquilla, ti sento."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sulla scheda c'è scritto «altezza, quarantadue centimetri».",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Qui sotto la mensola ci passano quaranta centimetri e volevo capire quanto fa la lampada col braccio tutto su perché se tocca la spostiamo."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ah, allora il braccio si può piegare o è di quelli che…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Sulla scheda c'è scritto «altezza, quarantadue centimetri»."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sì sì, è flessibile.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ah, allora il braccio si può piegare o è di quelli che…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Chi l'ha messa così bassa 'sta mensola?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Sì sì, è flessibile."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Era già lì, lascia stare.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Chi l'ha messa così bassa 'sta mensola?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "La metto sul bordo, però ho paura che si ribalti.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Era già lì, lascia stare."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "La base è zavorrata?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "La metto sul bordo, però ho paura che si ribalti."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sì, guarda il disegno in fondo.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "La base è zavorrata?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Mi dici anche il peso della lampada intera che il ripiano è di cartone, cioè, sembra di cartone.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Sì, guarda il disegno in fondo."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Un chilo e cento, dovresti starci.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Mi dici anche il peso della lampada intera che il ripiano è di cartone, cioè, sembra di cartone."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Perfetto, rimetto via il metro.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Un chilo e cento, dovresti starci."
+    }
+  ]
+}
