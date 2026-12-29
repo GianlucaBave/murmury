@@ -1,0 +1,31 @@
+HALDEN SYSTEMS - TERMS OF SERVICE (SUMMARY)
+Last updated: 1 March 2026
+
+Support
+- Support hours: Monday to Friday, 08:00 to 18:00 CET, except Irish public holidays.
+- First response time, by plan:
+  - Starter: within 2 working days
+  - Team: within 1 working day
+  - Business: within 4 hours during support hours
+- Outages that affect all customers are handled 24/7 on every plan.
+
+Trial
+- Every plan can be tried free for 14 days, with up to 10 seats.
+- No payment details are needed for the trial.
+
+Refunds and cancellation
+- Relay Room and Relay Room Plus devices can be returned within 30 days of delivery
+  for a full refund, if they are undamaged and in the original box.
+- Monthly plans can be cancelled at any time; the cancellation takes effect at the
+  end of the current month. Monthly fees already paid are not refunded.
+- Annual plans follow the Master Services Agreement: they end at the end of the term.
+
+Data
+- Recordings and transcripts are kept for as long as the customer keeps them.
+- After an account is closed, all customer data is deleted 90 days later.
+- Data is stored in the European Union (Frankfurt and Dublin).
+
+Accounts
+- Each seat is for one named person. Seats can be reassigned to another person
+  at most once a month.
+- Single sign-on (SAML) is included on the Business plan only.

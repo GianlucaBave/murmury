@@ -1,0 +1,95 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 615 >>
+stream
+BT /F1 11 Tf 14 TL 72 740 Td
+(MASTER SERVICES AGREEMENT) Tj T*
+(Halden Systems Ltd and the Customer named in the Order Form) Tj T*
+() Tj T*
+(1. Term) Tj T*
+(1.1 The initial term is 12 months from the start date in the Order Form.) Tj T*
+(1.2 The agreement renews for further 12-month terms unless either party) Tj T*
+(gives written notice at least 60 days before the end of the current term.) Tj T*
+() Tj T*
+(2. Seats) Tj T*
+(2.1 The Customer may add seats at any time at the price of the current) Tj T*
+(price list. Seats can be removed only at renewal.) Tj T*
+(2.2 Prices are fixed for the initial term.) Tj T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 676 >>
+stream
+BT /F1 11 Tf 14 TL 72 740 Td
+(3. Payment) Tj T*
+(3.1 Invoices are payable within 30 days of the invoice date.) Tj T*
+(3.2 Late payments carry simple interest of 1.5% per month on the overdue) Tj T*
+(amount, counted from the due date. Interest is not compounded.) Tj T*
+(3.3 If an invoice is more than 45 days overdue, Halden Systems may suspend) Tj T*
+(the service after 10 days written notice.) Tj T*
+(3.4 Annual plans are invoiced in advance; monthly plans on the first day) Tj T*
+(of each month.) Tj T*
+() Tj T*
+(4. Data) Tj T*
+(4.1 Customer data is stored in the European Union.) Tj T*
+(4.2 After the agreement ends, the Customer can export its data for 30 days.) Tj T*
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 782 >>
+stream
+BT /F1 11 Tf 14 TL 72 740 Td
+(5. Service levels) Tj T*
+(5.1 Halden Systems targets 99.9% monthly uptime for the Relay service.) Tj T*
+(5.2 If monthly uptime falls below the target, the Customer receives one) Tj T*
+(service credit on that month's fee, from the band the uptime falls in:) Tj T*
+(99.0% up to but not including 99.9%: 10% credit) Tj T*
+(95.0% up to but not including 99.0%: 25% credit) Tj T*
+(below 95.0%: 50% credit) Tj T*
+(Credits from different bands are not added together.) Tj T*
+(5.3 Service credits are the Customer's only remedy for missed uptime.) Tj T*
+() Tj T*
+(6. Liability) Tj T*
+(6.1 Each party's total liability is capped at the fees paid in the) Tj T*
+(12 months before the claim.) Tj T*
+(6.2 This agreement is governed by the laws of Ireland.) Tj T*
+ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000323 00000 n 
+0000000989 00000 n 
+0000001115 00000 n 
+0000001842 00000 n 
+0000001968 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+2801
+%%EOF
