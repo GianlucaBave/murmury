@@ -115,6 +115,8 @@ def test_selected_call_takes():
              for key, path in CALLS.items() if key.startswith("en-")
              for name, text in prompts(path)}
     assert len(clips) == 20
+    assert clips["call-en-counter-04.wav"][1] == 789
+    assert clips["call-en-grant-07.wav"][1] == 567
     assert clips["call-en-counter-07.wav"] == (
         "[S1] Graphite it is. Why do we even pay for color samples? [S2] Ask the architect.", 100)
     assert clips["call-en-move-13.wav"] == (

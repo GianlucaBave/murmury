@@ -15,7 +15,9 @@ MODEL = "nari-labs/Dia-1.6B-0626"
 
 # Selected English takes. Keep the evaluation text and speaker labels intact.
 TAKES = {
+    "call-en-counter-04.wav": 789,
     "call-en-counter-07.wav": 100,
+    "call-en-grant-07.wav": 567,
     "call-en-grant-10.wav": 2026,
     "call-en-move-07.wav": 567,
     "call-en-move-13.wav": 55,

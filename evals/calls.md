@@ -44,7 +44,7 @@ uv run --no-project evals/render_calls.py ../murmury-audio
 ```
 
 Each WAV contains three turns. The suffix is the one-based first turn.
-The default uses seed 223 except for five selected takes listed in
+The default uses seed 223 except for seven selected takes listed in
 `render_calls.py`. Use `--dry-run` to inspect each seed and prompt, or
 `--seed` to override all seeds. For counter-07, grant-10 and move-13,
 the renderer omits repeated speaker tags and any laughter cues to avoid
