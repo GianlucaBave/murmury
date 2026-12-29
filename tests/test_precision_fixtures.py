@@ -270,3 +270,40 @@ def test_looked_up_numbers_appear_in_the_cited_text(item):
     cited = "\n".join(review.cited_text(s, texts, item["numbers"]) for s in item["source"])
     for number in item["numbers"]:
         assert any(form in cited for form in review._number_forms(number)), (number, _id(item))
+
+
+def _cited(source: dict) -> str:
+    """Write one expected source the way an answer cites it: [file, page N, sheet S, cell C]."""
+    parts = [source["file"]]
+    for key in ("page", "sheet", "cell"):
+        if key in source:
+            parts.append(f"{key} {source[key]}")
+    return "[" + ", ".join(parts) + "]"
+
+
+def test_every_expected_answer_scores_as_right_with_the_precision_scorer():
+    """A perfect answer must pass, so a failing question means the label or the scorer needs work."""
+    from copilot.answer import Answer
+    from evals import precision
+
+    fixture = precision.load_fixture()
+    answers = [
+        Answer(
+            question["question"],
+            " ".join([question["expected"], *(_cited(source) for source in question["source"])]),
+            0.1,
+            0.2,
+        )
+        for question in fixture.questions
+    ]
+    failures = []
+    for number, score in enumerate(precision.score_answers(fixture, answers), start=1):
+        if not score.right_answer:
+            failures.append((number, "answer"))
+        if score.right_source is False:
+            failures.append((number, "source"))
+        if score.invented_numbers:
+            failures.append((number, f"invented {score.invented_numbers}"))
+        if score.kind == "conflict" and not score.conflict_flagged:
+            failures.append((number, "conflict not flagged"))
+    assert failures == []

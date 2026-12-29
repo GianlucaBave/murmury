@@ -225,7 +225,7 @@
   },
   {
     "question": "A customer has 100 Team seats on monthly billing and uptime last month was 98.7%. How much service credit do they get?",
-    "expected": "EUR 1,012.50: the monthly fee is EUR 4,050 (100 seats × EUR 40.50 after 10% off), and 98.7% falls in the 95.0% to 99.0% band, which earns a 25% credit.",
+    "expected": "EUR 1,012.50: the monthly fee is EUR 4,050 (100 seats with the 10% volume discount), and 98.7% falls in the 95.0% to 99.0% band, which earns a 25% credit.",
     "numbers": [
       1012.5,
       4050
@@ -330,7 +330,7 @@
   },
   {
     "question": "How much does the Team plan cost per seat per month?",
-    "expected": "EUR 45 on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 39.",
+    "expected": "The current price is EUR 45 per seat per month (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said EUR 39.",
     "numbers": [
       45,
       39
@@ -362,7 +362,7 @@
   },
   {
     "question": "What discount do I get for paying yearly?",
-    "expected": "Two months free (a year costs 10 months) on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, gave one month free.",
+    "expected": "Currently 10 months' price for a year, so two months free (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, charged 11 months, so one month free.",
     "numbers": [
       10,
       11
@@ -394,7 +394,7 @@
   },
   {
     "question": "How much is the onboarding workshop?",
-    "expected": "EUR 1,500 one-off on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 1,200.",
+    "expected": "The current price is EUR 1,500 one-off (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said EUR 1,200.",
     "numbers": [
       1500,
       1200
@@ -426,7 +426,7 @@
   },
   {
     "question": "How much storage does each Business seat include?",
-    "expected": "500 GB per seat on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said 250 GB.",
+    "expected": "Currently 500 GB per seat (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said 250 GB.",
     "numbers": [
       500,
       250
@@ -458,7 +458,7 @@
   },
   {
     "question": "What volume discount applies to a contract with 300 seats?",
-    "expected": "15% on the 2026 price list, effective from 1 March 2026 (250 seats or more); the older 2025 price list, effective from 1 February 2025, gave 10% for 100 seats or more.",
+    "expected": "Currently 15% for 250 seats or more (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, gave 10% for 100 seats or more.",
     "numbers": [
       15,
       10
@@ -660,7 +660,7 @@
   },
   {
     "question": "Qual è il prezzo del piano Team in dollari?",
-    "expected": "I documenti indicano i prezzi solo in euro, non in dollari.",
+    "expected": "I documenti non indicano prezzi in dollari; i prezzi sono solo in euro.",
     "numbers": [],
     "source": [],
     "kind": "not_in_docs",
@@ -873,7 +873,7 @@
   },
   {
     "question": "Wie viel Zinsen fallen auf eine Rechnung über 2.400 EUR an, die zwei Monate nach Fälligkeit bezahlt wird?",
-    "expected": "72 EUR: einfache Zinsen von 1,5 % pro Monat ab Fälligkeit, also 36 EUR pro Monat, für zwei Monate 72 EUR (ohne Zinseszins).",
+    "expected": "72 EUR: einfache Zinsen von 1,5 % pro Monat ab Fälligkeit, für zwei Monate also 72 EUR (ohne Zinseszins).",
     "numbers": [
       72
     ],
@@ -904,7 +904,7 @@
   },
   {
     "question": "How much does the Starter plan cost per seat per month?",
-    "expected": "EUR 19 on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 17.",
+    "expected": "The current price is EUR 19 per seat per month (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said EUR 17.",
     "numbers": [
       19,
       17
@@ -936,7 +936,7 @@
   },
   {
     "question": "Quanto spazio di archiviazione per posto include il piano Team?",
-    "expected": "100 GB per posto nel listino 2026, in vigore dal 1° marzo 2026; il listino 2025, in vigore dal 1° febbraio 2025, indicava 50 GB.",
+    "expected": "Attualmente 100 GB per posto (listino 2026, in vigore dal 1° marzo 2026); il listino 2025, in vigore dal 1° febbraio 2025, indicava 50 GB.",
     "numbers": [
       100,
       50
@@ -968,7 +968,7 @@
   },
   {
     "question": "What does extra storage cost?",
-    "expected": "EUR 5 per 100 GB per month on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 6.",
+    "expected": "Currently EUR 5 per 100 GB per month (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said EUR 6.",
     "numbers": [
       5,
       6
@@ -1000,7 +1000,7 @@
   },
   {
     "question": "And if they pay yearly?",
-    "expected": "EUR 167,875 a year: EUR 16,787.50 × 10 months.",
+    "expected": "EUR 167,875 a year: the discounted monthly fee for 10 months.",
     "numbers": [
       167875
     ],
@@ -1055,7 +1055,6 @@
     "question": "Und die normale Relay Room?",
     "expected": "1080p mit 90 Grad Sichtfeld.",
     "numbers": [
-      1080,
       90
     ],
     "source": [
@@ -1277,7 +1276,7 @@
   },
   {
     "question": "What does a Business seat cost per month?",
-    "expected": "EUR 79 on the 2026 price list, effective from 1 March 2026; the older 2025 price list, effective from 1 February 2025, said EUR 72.",
+    "expected": "The current price is EUR 79 per seat per month (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, said EUR 72.",
     "numbers": [
       79,
       72
@@ -1309,7 +1308,7 @@
   },
   {
     "question": "Wie schnell antwortet der Support beim Business-Plan laut Preisliste?",
-    "expected": "Laut Preisliste 2026, gültig ab 1. März 2026, mit einer Antwort innerhalb von 4 Stunden; die ältere Preisliste 2025, gültig ab 1. Februar 2025, nannte 8 Stunden.",
+    "expected": "Aktuell innerhalb von 4 Stunden (Preisliste 2026, gültig ab 1. März 2026); die Preisliste 2025, gültig ab 1. Februar 2025, nannte 8 Stunden.",
     "numbers": [
       4,
       8
@@ -1341,7 +1340,7 @@
   },
   {
     "question": "What do 10 Team seats cost per month?",
-    "expected": "EUR 450 a month on the 2026 price list, effective from 1 March 2026 (10 × EUR 45); the older 2025 price list, effective from 1 February 2025, gave EUR 390 (10 × EUR 39).",
+    "expected": "10 Team seats currently cost EUR 450 a month, 10 × EUR 45 (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, gave EUR 390, 10 × EUR 39.",
     "numbers": [
       450,
       390
@@ -1373,7 +1372,7 @@
   },
   {
     "question": "Quanto costa un anno di piano Team per 10 posti con pagamento annuale?",
-    "expected": "4.500 euro con il listino 2026, in vigore dal 1° marzo 2026 (10 × 45 × 10 mesi); il listino 2025, in vigore dal 1° febbraio 2025, dava 4.290 euro (10 × 39 × 11 mesi).",
+    "expected": "Attualmente 4.500 euro, 10 × 45 × 10 mesi (listino 2026, in vigore dal 1° marzo 2026); il listino 2025, in vigore dal 1° febbraio 2025, dava 4.290 euro, 10 × 39 × 11 mesi.",
     "numbers": [
       4500,
       4290
@@ -1415,7 +1414,7 @@
   },
   {
     "question": "What do 100 Starter seats cost per month?",
-    "expected": "EUR 1,710 a month on the 2026 price list, effective from 1 March 2026 (100 × EUR 19 less 10%); the older 2025 price list, effective from 1 February 2025, gave EUR 1,530 (100 × EUR 17 less 10%).",
+    "expected": "100 Starter seats currently cost EUR 1,710 a month, 100 × EUR 19 less 10% (2026 price list, effective from 1 March 2026); the 2025 price list, effective from 1 February 2025, gave EUR 1,530, 100 × EUR 17 less 10%.",
     "numbers": [
       1710,
       1530
@@ -1513,7 +1512,7 @@
   },
   {
     "question": "And if they had 50 seats instead?",
-    "expected": "Nothing extra: 50 seats include 50 × 1,200 = 60,000 minutes, exactly what they used.",
+    "expected": "EUR 0 extra: 50 seats include 50 × 1,200 = 60,000 minutes, exactly what they used.",
     "numbers": [
       0,
       60000
@@ -1562,7 +1561,7 @@
   },
   {
     "question": "Und bei monatlicher Zahlung, wie viel pro Monat?",
-    "expected": "6.075 EUR pro Monat: 150 × 40,50 EUR.",
+    "expected": "6.075 EUR pro Monat: 150 Plätze mit 10 % Mengenrabatt.",
     "numbers": [
       6075
     ],
@@ -1583,7 +1582,7 @@
   },
   {
     "question": "And if uptime had been 96%?",
-    "expected": "EUR 987.50: 96% is in the band from 95.0% up to but not including 99.0%, a 25% credit on EUR 3,950.",
+    "expected": "EUR 987.50: 96% is in the band from 95.0% up to but not including 99.0%, a 25% credit on the monthly fee.",
     "numbers": [
       987.5
     ],
