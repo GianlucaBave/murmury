@@ -26,6 +26,7 @@ use nothing else.
 | OpenDocument spreadsheet | `.ods` | Each visible sheet, with cells represented by references like `B4=1,200`; hidden sheets are skipped |
 | WebVTT transcript | `.vtt` | Transcript text with timestamps and speakers retained |
 | SubRip transcript | `.srt` | Transcript text with timestamps and speakers retained |
+| Saved email | `.eml` | From, To, Cc, date and subject, then the message; a long quoted history is cut. Attachments are listed, and the ones Murmury can read become documents of their own |
 | iCalendar | `.ics` | Calendar events with title, start and end times, cancellation status, organizer, attendees and their participation status, location, meeting link, description and recurrence |
 
 A file Murmury cannot read is named on the setup screen with the reason. A file with no readable text, such as
