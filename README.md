@@ -43,7 +43,7 @@
 <td width="33%" align="center" valign="top">
 <img src="docs/assets/elf-paper.png" height="140" alt="">
 <h3>Answers from your documents</h3>
-PDF, Excel, LibreOffice Calc (.ods), Word, PowerPoint, LibreOffice Writer (.odt), iCalendar (.ics), transcripts (.vtt, .srt), saved web pages (.html) and notes. Every line names its source: page, sheet, cell, time. If your documents don't say, the window says so instead of guessing.
+PDF, Excel, LibreOffice Calc (.ods), Word, PowerPoint, LibreOffice Writer (.odt), iCalendar (.ics), transcripts (.vtt, .srt), saved web pages (.html), saved emails (.eml) and notes. Every line names its source: page, sheet, cell, time. If your documents don't say, the window says so instead of guessing.
 </td>
 <td width="33%" align="center" valign="top">
 <img src="docs/assets/elf-sly.png" height="140" alt="">
