@@ -15,6 +15,7 @@ import pytest
 
 from copilot import managed, providers
 from copilot.connectors import sources
+from copilot.setup import SUFFIXES
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -30,7 +31,7 @@ def slug(heading: str) -> str:
 
 
 def split(page: str) -> tuple[dict, str]:
-    text = (DOCS / f"{page}.md").read_text()
+    text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
     match = re.match(r"---\n(.*?)\n---\n", text, re.S)
     assert match, f"{page}.md has no front matter"
     meta = dict(line.split(": ", 1) for line in match.group(1).splitlines())
@@ -87,7 +88,10 @@ def test_every_ai_service_is_documented_with_its_setting_id():
 
 
 def test_every_mcp_json_option_the_code_reads_is_documented():
-    code = "".join(path.read_text() for path in (ROOT / "copilot").rglob("*.py"))
+    code = "".join(
+        path.read_text(encoding="utf-8")
+        for path in (ROOT / "copilot").rglob("*.py")
+    )
     options = set(re.findall(r'spec(?:\.get\(|\[)"(\w+)"', code))
     oauth = set(re.findall(r'oauth(?:\.get\(|\[)"(\w+)"', code))
     _, body = split("mcp-json")
@@ -100,3 +104,9 @@ def test_every_command_line_option_is_documented():
     options = set(re.findall(r'add_argument\("(--[\w-]+)"', code))
     _, body = split("reference")
     assert options and {o for o in options if f"`{o}" not in body} == set()
+
+
+def test_every_supported_document_format_is_documented():
+    body = (DOCS / "documents.md").read_text(encoding="utf-8")
+    missing = {suffix for suffix in SUFFIXES if f"`{suffix}`" not in body}
+    assert not missing, f"Missing supported file formats in documents.md: {sorted(missing)}"
