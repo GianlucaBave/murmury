@@ -100,7 +100,7 @@
     {
       "speaker": "S1",
       "lang": "de",
-      "line": "Das schreib ich an den Rand.",
+      "line": "Das schreib ich mir gleich hier an den Rand, sonst hab ich nachher bei der Übergabe wieder den Zettel von gestern in der Hand, da stehen nämlich noch die Werte von der alten Lampe drauf und genau die hat der Kollege am Montag schön säuberlich in die neue Liste übertragen und ich durfte alles wieder rauslöschen.",
       "expect": "skip",
       "kind": "conversation",
       "before": "Zweitausendsiebenhundert."
@@ -111,7 +111,7 @@
       "line": "Seid ihr noch dran, wie viel Watt zieht die Lampe eigentlich, das Feld ist bei mir noch rot?",
       "expect": "answer",
       "kind": "audio checks inside a longer line",
-      "before": "Das schreib ich an den Rand."
+      "before": "Das schreib ich mir gleich hier an den Rand, sonst hab ich nachher bei der Übergabe wieder den Zettel von gestern in der Hand, da stehen nämlich noch die Werte von der alten Lampe drauf und genau die hat der Kollege am Montag schön säuberlich in die neue Liste übertragen und ich durfte alles wieder rauslöschen."
     },
     {
       "speaker": "S2",

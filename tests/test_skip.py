@@ -559,3 +559,14 @@ def test_a_time_in_the_json_is_null_when_no_line_was_skipped_or_answered():
     entry = s.as_json("m", [result("How much?", s.ANSWER, True, 0.4), result("What colours?", s.ANSWER, True, 1.0)])
     assert entry["time_to_skip"] is None
     assert entry["time_to_first_word"] == pytest.approx({"median": 0.7, "slowest": 1.0, "lines": 2})
+
+
+def test_calls_report_by_language(monkeypatch, tmp_path, capsys):
+    status, data = run_json(monkeypatch, tmp_path, {"quiet": mute}, "--calls")
+    assert status == 0 and data["dataset"] == "calls"
+    lines = data["models"][0]["lines"]
+    assert len(lines) == 180
+    output = capsys.readouterr().out
+    for lang in ("en", "it", "de"):
+        assert sum(r["line"]["lang"] == lang for r in lines) == 60
+        assert f"| quiet | {lang} |" in output

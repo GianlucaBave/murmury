@@ -68,7 +68,7 @@
     {
       "speaker": "S1",
       "lang": "de",
-      "line": "Ich müsste mal wissen, wie lang das Kabel von der Lumo ist, ich geh hier gerade mit dem Zollstock die Fußleiste entlang und bin schon bei eins zwanzig.",
+      "line": "Ich geh hier gerade mit dem Zollstock an der Fußleiste lang und bin jetzt schon bei eins zwanzig, sag mal, wie lang ist denn das Kabel von der Lumo, weil ich muss ja hinten am Tisch auch noch ein Stück hoch und die Steckdosenleiste wollte ich eigentlich drüben beim Drucker lassen.",
       "expect": "answer",
       "kind": "indirect questions",
       "before": "Die Steckdose ist allerdings auf der anderen Seite."
@@ -79,7 +79,7 @@
       "line": "Anderthalb Meter hast du.",
       "expect": "skip",
       "kind": "conversation",
-      "before": "Ich müsste mal wissen, wie lang das Kabel von der Lumo ist, ich geh hier gerade mit dem Zollstock die Fußleiste entlang und bin schon bei eins zwanzig."
+      "before": "Ich geh hier gerade mit dem Zollstock an der Fußleiste lang und bin jetzt schon bei eins zwanzig, sag mal, wie lang ist denn das Kabel von der Lumo, weil ich muss ja hinten am Tisch auch noch ein Stück hoch und die Steckdosenleiste wollte ich eigentlich drüben beim Drucker lassen."
     },
     {
       "speaker": "S1",

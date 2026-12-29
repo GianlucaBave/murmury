@@ -84,7 +84,7 @@
     {
       "speaker": "S1",
       "lang": "it",
-      "line": "Appunto, e sulle foto viene tutto blu.",
+      "line": "Appunto, e poi guarda la foto che ti ho mandato ieri sera, quella coi due vasi piccoli in primo piano, lì sembra tutto blu, persino il cartellino del prezzo che dal vivo è bianco, e io la prima volta ho dato la colpa al telefono ma anche con quello di Giulia viene fuori uguale.",
       "expect": "skip",
       "kind": "conversation",
       "before": "Mica vogliamo accecare i clienti, no?"
@@ -95,7 +95,7 @@
       "line": "Mi senti, da quanti a quanti kelvin va la Lumo, che provo a rifare quella foto col tono più caldo?",
       "expect": "answer",
       "kind": "audio checks inside a longer line",
-      "before": "Appunto, e sulle foto viene tutto blu."
+      "before": "Appunto, e poi guarda la foto che ti ho mandato ieri sera, quella coi due vasi piccoli in primo piano, lì sembra tutto blu, persino il cartellino del prezzo che dal vivo è bianco, e io la prima volta ho dato la colpa al telefono ma anche con quello di Giulia viene fuori uguale."
     },
     {
       "speaker": "S2",

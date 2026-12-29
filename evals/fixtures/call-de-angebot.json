@@ -12,7 +12,7 @@
     {
       "speaker": "S2",
       "lang": "de",
-      "line": "Ich les nur die Spalten vor, „Artikel, Stückpreis, Steuer“.",
+      "line": "Ich les dir einfach mal die Spalten vor, ganz links steht Artikel, dann kommt die Stückzahl, daneben der Stückpreis und dann die Steuer, und ganz rechts, da wo bei mir eben noch alles grau war, steht jetzt der Gesamtbetrag, den rechnet das Ding wohl selber aus, sobald wir vorne die Zahlen eintragen.",
       "expect": "skip",
       "kind": "reading aloud",
       "before": "Lass uns die Bestellung kurz zusammen durchgehen."
@@ -23,7 +23,7 @@
       "line": "Den Artikel hab ich, der Rest ist leer.",
       "expect": "skip",
       "kind": "conversation",
-      "before": "Ich les nur die Spalten vor, „Artikel, Stückpreis, Steuer“."
+      "before": "Ich les dir einfach mal die Spalten vor, ganz links steht Artikel, dann kommt die Stückzahl, daneben der Stückpreis und dann die Steuer, und ganz rechts, da wo bei mir eben noch alles grau war, steht jetzt der Gesamtbetrag, den rechnet das Ding wohl selber aus, sobald wir vorne die Zahlen eintragen."
     },
     {
       "speaker": "S1",

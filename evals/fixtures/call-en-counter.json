@@ -36,7 +36,7 @@
     {
       "speaker": "S1",
       "lang": "en",
-      "line": "Remind me which colors we can get it in because the architect wants everything to match the handles and I can't get the swatches to load.",
+      "line": "I've got the handles here in front of me and the sample card's still in the van, so remind me which colors we can get the Lumo in, because the architect wants the base to match the handles and I'm trying to get this order in before the driver heads back out.",
       "expect": "answer",
       "kind": "indirect questions",
       "before": "We're looking at that Lumo again."
@@ -47,7 +47,7 @@
       "line": "Reading off the slide, \"matte white or graphite\".",
       "expect": "skip",
       "kind": "reading aloud",
-      "before": "Remind me which colors we can get it in because the architect wants everything to match the handles and I can't get the swatches to load."
+      "before": "I've got the handles here in front of me and the sample card's still in the van, so remind me which colors we can get the Lumo in, because the architect wants the base to match the handles and I'm trying to get this order in before the driver heads back out."
     },
     {
       "speaker": "S1",

@@ -12,7 +12,7 @@
     {
       "speaker": "S2",
       "lang": "en",
-      "line": "Leave it, it's boiling in there.",
+      "line": "Leave it, it's boiling in there, and anyway the last time we turned it off we got about halfway through the take and you could hear the guy downstairs rolling that metal cart all the way down the hall, so I'd sooner have a bit of fan noise that I can take out later.",
       "expect": "skip",
       "kind": "conversation",
       "before": "Can you hear me over the fan, or should I kill it?"
@@ -23,7 +23,7 @@
       "line": "I'm reading the caption here, \"How bright is the Lumo?\"",
       "expect": "skip",
       "kind": "reading aloud",
-      "before": "Leave it, it's boiling in there."
+      "before": "Leave it, it's boiling in there, and anyway the last time we turned it off we got about halfway through the take and you could hear the guy downstairs rolling that metal cart all the way down the hall, so I'd sooner have a bit of fan noise that I can take out later."
     },
     {
       "speaker": "S2",

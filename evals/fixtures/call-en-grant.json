@@ -52,7 +52,7 @@
     {
       "speaker": "S1",
       "lang": "en",
-      "line": "No, I got the number.",
+      "line": "No, I got the number, I was just writing it in the wrong column, see, the first six go on the library grant and the other two come out of the money we had left over from last year, so I'll put six up here and copy the price down to the next row.",
       "expect": "skip",
       "kind": "conversation",
       "before": "Sorry, did my mic cut out halfway through that?"
@@ -63,7 +63,7 @@
       "line": "And the tax on that sticker price, is it already…",
       "expect": "answer",
       "kind": "unfinished",
-      "before": "No, I got the number."
+      "before": "No, I got the number, I was just writing it in the wrong column, see, the first six go on the library grant and the other two come out of the money we had left over from last year, so I'll put six up here and copy the price down to the next row."
     },
     {
       "speaker": "S2",

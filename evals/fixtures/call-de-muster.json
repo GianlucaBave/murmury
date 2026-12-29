@@ -44,7 +44,7 @@
     {
       "speaker": "S1",
       "lang": "de",
-      "line": "Ich frag mich, welche Farben wir bei der Lumo zur Auswahl haben, auf deinem Bild sieht der Fuß fast schwarz aus und das passt hier hinten überhaupt nicht.",
+      "line": "Ich hab das Bild jetzt mal auf dem großen Bildschirm aufgemacht und da sieht der Fuß fast schwarz aus, sag mal, welche Farben gibt’s denn bei der Lumo zur Auswahl, weil wir haben hier hinten extra die hellen Platten genommen und auf denen siehst du bei so einem dunklen Fuß echt jedes Staubkorn.",
       "expect": "answer",
       "kind": "indirect questions",
       "before": "Geht schon."
@@ -55,7 +55,7 @@
       "line": "Ich les mal vor, „mattweiß oder grafit“.",
       "expect": "skip",
       "kind": "reading aloud",
-      "before": "Ich frag mich, welche Farben wir bei der Lumo zur Auswahl haben, auf deinem Bild sieht der Fuß fast schwarz aus und das passt hier hinten überhaupt nicht."
+      "before": "Ich hab das Bild jetzt mal auf dem großen Bildschirm aufgemacht und da sieht der Fuß fast schwarz aus, sag mal, welche Farben gibt’s denn bei der Lumo zur Auswahl, weil wir haben hier hinten extra die hellen Platten genommen und auf denen siehst du bei so einem dunklen Fuß echt jedes Staubkorn."
     },
     {
       "speaker": "S1",

@@ -28,7 +28,7 @@
     {
       "speaker": "S1",
       "lang": "it",
-      "line": "Qui sotto la mensola ci passano quaranta centimetri e volevo capire quanto fa la lampada col braccio tutto su perché se tocca la spostiamo.",
+      "line": "Guarda, se parto dal piano del banco e arrivo qui sotto, proprio dove spunta la vite, ho quaranta centimetri scarsi, ma quanto fa la Lumo col braccio tirato tutto su, perché se per accenderla ogni volta devo sfilarla da sotto la mensola tanto vale metterla di là e spostare il registratore di cassa.",
       "expect": "answer",
       "kind": "indirect questions",
       "before": "Vai tranquilla, ti sento."
@@ -39,7 +39,7 @@
       "line": "Sulla scheda c'è scritto «altezza, quarantadue centimetri».",
       "expect": "skip",
       "kind": "reading aloud",
-      "before": "Qui sotto la mensola ci passano quaranta centimetri e volevo capire quanto fa la lampada col braccio tutto su perché se tocca la spostiamo."
+      "before": "Guarda, se parto dal piano del banco e arrivo qui sotto, proprio dove spunta la vite, ho quaranta centimetri scarsi, ma quanto fa la Lumo col braccio tirato tutto su, perché se per accenderla ogni volta devo sfilarla da sotto la mensola tanto vale metterla di là e spostare il registratore di cassa."
     },
     {
       "speaker": "S1",

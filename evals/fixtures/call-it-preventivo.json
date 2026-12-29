@@ -20,7 +20,7 @@
     {
       "speaker": "S1",
       "lang": "it",
-      "line": "Ho qui il preventivo per la sala studio e mi manca proprio la riga delle lampade.",
+      "line": "Allora, ho aperto il preventivo della sala studio, quello che mi hai rimandato stamattina, e qui vedo dodici sedie, sei tavoli da due e in fondo anche i trecento euro del trasporto, però sulla riga delle lampade mi ritrovo solo la quantità, sei, e a fianco c’è ancora quella casella gialla tutta vuota.",
       "expect": "skip",
       "kind": "conversation",
       "before": "Ti sentiamo, vai."
@@ -31,7 +31,7 @@
       "line": "Mi servirebbe il prezzo della Lumo, al pezzo, così intanto compilo la colonna e poi facciamo i conti.",
       "expect": "answer",
       "kind": "indirect questions",
-      "before": "Ho qui il preventivo per la sala studio e mi manca proprio la riga delle lampade."
+      "before": "Allora, ho aperto il preventivo della sala studio, quello che mi hai rimandato stamattina, e qui vedo dodici sedie, sei tavoli da due e in fondo anche i trecento euro del trasporto, però sulla riga delle lampade mi ritrovo solo la quantità, sei, e a fianco c’è ancora quella casella gialla tutta vuota."
     },
     {
       "speaker": "S2",

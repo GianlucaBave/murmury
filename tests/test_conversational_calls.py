@@ -84,6 +84,18 @@ def test_call_turns(name):
             assert row["kind"] not in {"question", "unfinished", "indirect questions"}
 
 
+@pytest.mark.parametrize("lang", ["it", "de", "en"])
+def test_long_turns_in_every_call(lang):
+    labels = set()
+    for name, path in CALLS.items():
+        if not name.startswith(lang + "-"):
+            continue
+        long_turns = [turn for turn in skip.load(path)[1] if len(turn.text.split()) >= 50]
+        assert long_turns, name
+        labels.update(turn.expect for turn in long_turns)
+    assert labels == {"answer", "skip"}
+
+
 def test_dia_prompts():
     for name, path in CALLS.items():
         if not name.startswith("en-"):

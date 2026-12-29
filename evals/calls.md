@@ -17,6 +17,16 @@ An audio check counts as an answer only if the turn also asks about the lamp.
 The numbered key in the tests records a cue and a supporting passage for
 each answer. Recheck meaning by hand when editing a turn.
 
+Each call includes a turn of at least 50 words. In each language, some
+long turns ask about the lamp mid-thought and carry on afterwards. Others
+are uninterrupted descriptions or figures that need no answer.
+
+Run all calls with a local model and compare results by language:
+
+```sh
+uv run python -m evals.skip --calls --model gemma3:12b
+```
+
 ## English audio
 
 From the repository root, preview the prompts without downloading weights:

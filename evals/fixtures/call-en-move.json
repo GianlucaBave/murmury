@@ -76,7 +76,7 @@
     {
       "speaker": "S1",
       "lang": "en",
-      "line": "How tall is it with the arm straight up, just in case we ship it standing?",
+      "line": "I've got one of those tall boxes left, the one we had the boots in, and, uh, how tall is the Lumo with the arm straight up, because if I can just drop it in there as it is I've got room down the side for the rest of the cables.",
       "expect": "answer",
       "kind": "question",
       "before": "It bends, yeah."
@@ -87,7 +87,7 @@
       "line": "Forty-two centimeters.",
       "expect": "skip",
       "kind": "conversation",
-      "before": "How tall is it with the arm straight up, just in case we ship it standing?"
+      "before": "I've got one of those tall boxes left, the one we had the boots in, and, uh, how tall is the Lumo with the arm straight up, because if I can just drop it in there as it is I've got room down the side for the rest of the cables."
     },
     {
       "speaker": "S2",

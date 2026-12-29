@@ -84,7 +84,7 @@
     {
       "speaker": "S1",
       "lang": "it",
-      "line": "Ma quanto è lungo il cavo in dotazione, che la presa è dietro il bancone?",
+      "line": "Aspetta che lo tiro fuori, l’hanno arrotolato talmente stretto che mi sembra cortissimo, senti, ma quanto è lungo il cavo che danno con la Lumo, perché la presa è dietro il bancone e da qui ci devo girare intorno, mica posso lasciarlo in mezzo al passaggio con tutta la gente che entra ed esce.",
       "expect": "answer",
       "kind": "question",
       "before": "Sulla scheda dice USB-C."
@@ -95,7 +95,7 @@
       "line": "Un metro e mezzo.",
       "expect": "skip",
       "kind": "conversation",
-      "before": "Ma quanto è lungo il cavo in dotazione, che la presa è dietro il bancone?"
+      "before": "Aspetta che lo tiro fuori, l’hanno arrotolato talmente stretto che mi sembra cortissimo, senti, ma quanto è lungo il cavo che danno con la Lumo, perché la presa è dietro il bancone e da qui ci devo girare intorno, mica posso lasciarlo in mezzo al passaggio con tutta la gente che entra ed esce."
     },
     {
       "speaker": "S1",
