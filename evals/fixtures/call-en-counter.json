@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Um, the new counter's in, and the lights look awful.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Can you hear me okay, I've got the phone wedged under my chin.",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Um, the new counter's in, and the lights look awful."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Yeah, just about.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Can you hear me okay, I've got the phone wedged under my chin."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "We're looking at that Lumo again.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Yeah, just about."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "I've got the handles here in front of me and the sample card's still in the van, so remind me which colors we can get the Lumo in, because the architect wants the base to match the handles and I'm trying to get this order in before the driver heads back out.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "We're looking at that Lumo again."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Reading off the slide, \"matte white or graphite\".",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "I've got the handles here in front of me and the sample card's still in the van, so remind me which colors we can get the Lumo in, because the architect wants the base to match the handles and I'm trying to get this order in before the driver heads back out."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Graphite it is.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Reading off the slide, \"matte white or graphite\"."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Why do we even pay for color samples?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Graphite it is."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "(laughs) Ask the architect.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Why do we even pay for color samples?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "And the power draw on the lamp in watts, that's…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "(laughs) Ask the architect."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "Nine.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "And the power draw on the lamp in watts, that's…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Does it come with a USB-C cable or do I need to order one?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Nine."
+    },
+    {
+      "speaker": "S2",
+      "lang": "en",
+      "line": "It's included.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Does it come with a USB-C cable or do I need to order one?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Good, that's one less thing.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "It's included."
+    },
+    {
+      "speaker": "S1",
+      "lang": "en",
+      "line": "Wait, before you go, what kind of light source does the Lumo use?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Good, that's one less thing."
+    }
+  ]
+}

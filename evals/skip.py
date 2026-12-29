@@ -249,12 +249,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", required=True, nargs="+", metavar="MODEL",
                         help="the answer model, for example gemma3:12b on ollama; several names are compared in one table")
     parser.add_argument("--runs", type=int, default=1, help="times each line is run; counts are out of lines x runs")
-    parser.add_argument("--hard", action="store_true",
-                        help="run the hard multilingual dataset and report results separately by language")
+    datasets = parser.add_mutually_exclusive_group()
+    datasets.add_argument("--hard", action="store_true", help="report the hard dataset by language")
+    datasets.add_argument("--calls", action="store_true", help="report conversational calls by language")
     parser.add_argument("--json", type=Path, metavar="PATH",
                         help="also write the results to this file as JSON")
     args = parser.parse_args(argv)
-    status_index = 2 if args.hard else 1
+    multilingual = args.hard or args.calls
+    status_index = 2 if multilingual else 1
 
     service = providers.provider(args.provider)
     if service.id == "anthropic":
@@ -264,21 +266,25 @@ def main(argv: list[str] | None = None) -> int:
     if service.key_required and not key:
         parser.error(f"no {service.name} key: set {' or '.join(service.env)}, or save one on the app's setup screen")
 
-    dataset = HARD_LINES if args.hard else LINES
+    paths = sorted(FIXTURES.glob("call-*.json")) if args.calls else [HARD_LINES if args.hard else LINES]
+    if not paths:
+        parser.error("No call fixtures found")
     rows: list[list[str]] = []
     entries: list[dict] = []
 
     for model in args.model:
         try:
-            results = evaluate(
-                lambda prompt: build_copilot(service, key, model, prompt),
-                max(args.runs, 1),
-                path=dataset,
-            )
+            results = []
+            for path in paths:
+                results.extend(evaluate(
+                    lambda prompt: build_copilot(service, key, model, prompt),
+                    max(args.runs, 1),
+                    path=path,
+                ))
         except openai.OpenAIError as error:
             where = "" if service.key_required else f" (is it running at {service.base_url}?)"
             print(f"Could not run {model} on {service.name}{where}: {error}", file=sys.stderr)
-            if args.hard:
+            if multilingual:
                 reason = " ".join(str(error).split()).replace("|", "/")
                 for language in ("en", "it", "de"):
                     status = f"failed: {reason}" if reason else "failed"
@@ -292,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
             if any(not row[status_index].startswith("failed") for row in rows):
                 print()
 
-        if args.hard:
+        if multilingual:
             language_names = {
                 "en": "English",
                 "it": "Italian",
@@ -308,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
 
         entries.append(as_json(model, results))
 
-    if args.hard:
+    if multilingual:
         print(f"\n{table(rows, LANGUAGE_COLUMNS)}\n\n"
               f"{markdown_table(rows, LANGUAGE_COLUMNS)}")
     elif len(args.model) > 1:
@@ -317,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         data = {
             "provider": service.id,
-            "dataset": dataset.name,
+            "dataset": "calls" if args.calls else paths[0].name,
             "runs": max(args.runs, 1),
             "models": entries,
         }

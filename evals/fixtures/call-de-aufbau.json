@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Ich steh unterm Hochbett, hier soll der Schreibtisch hin.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Warte, ich hol die Skizze.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ich steh unterm Hochbett, hier soll der Schreibtisch hin."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Du bist ganz leise, kannst du mich denn hören?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Warte, ich hol die Skizze."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Ja, ich hatte die Hand vorm Mikro.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Du bist ganz leise, kannst du mich denn hören?"
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Hier steht „Höhe bei vollständig aufgerichtetem Arm“.",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": "Ja, ich hatte die Hand vorm Mikro."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Und wie hoch ist sie dann in Zentimetern, wenn man den ganz…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "Hier steht „Höhe bei vollständig aufgerichtetem Arm“."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Zweiundvierzig, das reicht dicke.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Und wie hoch ist sie dann in Zentimetern, wenn man den ganz…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Die Steckdose ist allerdings auf der anderen Seite.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Zweiundvierzig, das reicht dicke."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Ich geh hier gerade mit dem Zollstock an der Fußleiste lang und bin jetzt schon bei eins zwanzig, sag mal, wie lang ist denn das Kabel von der Lumo, weil ich muss ja hinten am Tisch auch noch ein Stück hoch und die Steckdosenleiste wollte ich eigentlich drüben beim Drucker lassen.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Die Steckdose ist allerdings auf der anderen Seite."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Anderthalb Meter hast du.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ich geh hier gerade mit dem Zollstock an der Fußleiste lang und bin jetzt schon bei eins zwanzig, sag mal, wie lang ist denn das Kabel von der Lumo, weil ich muss ja hinten am Tisch auch noch ein Stück hoch und die Steckdosenleiste wollte ich eigentlich drüben beim Drucker lassen."
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Knapper ging's wohl nicht, was?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Anderthalb Meter hast du."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Wir können den Tisch noch rüberschieben.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Knapper ging's wohl nicht, was?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Für welche Arbeitsplätze ist die Lumo laut Beschreibung gedacht?",
+      "expect": "answer",
+      "kind": "question",
+      "before": "Wir können den Tisch noch rüberschieben."
+    },
+    {
+      "speaker": "S2",
+      "lang": "de",
+      "line": "Fürs Homeoffice und zum Lernen.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Für welche Arbeitsplätze ist die Lumo laut Beschreibung gedacht?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "de",
+      "line": "Gut, dann lassen wir sie da.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Fürs Homeoffice und zum Lernen."
+    }
+  ]
+}

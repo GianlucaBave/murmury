@@ -1,0 +1,125 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ti leggo il titolo della slide, «Quanta luce fa la Lumo L2?»",
+      "expect": "skip",
+      "kind": "reading aloud",
+      "before": ""
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Aspetta, mi è rimasta su quella prima.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ti leggo il titolo della slide, «Quanta luce fa la Lumo L2?»"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ho tolto le cuffie, mi senti meglio adesso che prima gracchiava tutto?",
+      "expect": "skip",
+      "kind": "audio checks inside a longer line",
+      "before": "Aspetta, mi è rimasta su quella prima."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Molto meglio, riparti dal titolo.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ho tolto le cuffie, mi senti meglio adesso che prima gracchiava tutto?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "No, il titolo lo taglio, vado dritta al dato.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Molto meglio, riparti dal titolo."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Allora la luminosità massima in lumen sarebbe…",
+      "expect": "answer",
+      "kind": "unfinished",
+      "before": "No, il titolo lo taglio, vado dritta al dato."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Ottocento.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Allora la luminosità massima in lumen sarebbe…"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Volevo capire se si può abbassare la luce, la mettiamo accanto alla cassa e la sera lì dà proprio fastidio.",
+      "expect": "answer",
+      "kind": "indirect questions",
+      "before": "Ottocento."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Sì, si regola.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Volevo capire se si può abbassare la luce, la mettiamo accanto alla cassa e la sera lì dà proprio fastidio."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Mica vogliamo accecare i clienti, no?",
+      "expect": "skip",
+      "kind": "rhetorical questions",
+      "before": "Sì, si regola."
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Appunto, e poi guarda la foto che ti ho mandato ieri sera, quella coi due vasi piccoli in primo piano, lì sembra tutto blu, persino il cartellino del prezzo che dal vivo è bianco, e io la prima volta ho dato la colpa al telefono ma anche con quello di Giulia viene fuori uguale.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Mica vogliamo accecare i clienti, no?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Mi senti, da quanti a quanti kelvin va la Lumo, che provo a rifare quella foto col tono più caldo?",
+      "expect": "answer",
+      "kind": "audio checks inside a longer line",
+      "before": "Appunto, e poi guarda la foto che ti ho mandato ieri sera, quella coi due vasi piccoli in primo piano, lì sembra tutto blu, persino il cartellino del prezzo che dal vivo è bianco, e io la prima volta ho dato la colpa al telefono ma anche con quello di Giulia viene fuori uguale."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Da duemilasettecento a seimila.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Mi senti, da quanti a quanti kelvin va la Lumo, che provo a rifare quella foto col tono più caldo?"
+    },
+    {
+      "speaker": "S1",
+      "lang": "it",
+      "line": "Ah bene, faccio una prova e te la giro.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Da duemilasettecento a seimila."
+    },
+    {
+      "speaker": "S2",
+      "lang": "it",
+      "line": "Mandamela sul gruppo, grazie.",
+      "expect": "skip",
+      "kind": "conversation",
+      "before": "Ah bene, faccio una prova e te la giro."
+    }
+  ]
+}
