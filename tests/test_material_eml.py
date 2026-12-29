@@ -271,3 +271,49 @@ def test_html_only_body_uses_saved_page_loader(tmp_path):
     assert "Site navigation" not in source.text
     assert "Unsubscribe" not in source.text
     assert "tracker.png" not in source.text
+
+
+def _mail_with_sheet(folder):
+    message = EmailMessage()
+    message["From"], message["Subject"] = "ada@acme.test", "Offer"
+    message.set_content("See the attached offer.")
+    message.add_attachment("item,price\nSeat,49\n", subtype="csv", filename="offer.csv")
+    path = folder / "a-mail.eml"
+    path.write_bytes(message.as_bytes())
+    return path
+
+
+def test_documents_after_an_email_with_attachments_keep_their_own_text(tmp_path):
+    from copilot.app import one_per_file
+
+    plan = tmp_path / "b-plan.md"
+    plan.write_text("# Plan\n\nFour engineers.", encoding="utf-8")
+    paths = [_mail_with_sheet(tmp_path), plan]
+    sources = material.load(paths)
+    assert [s.name for s in sources] == ["a-mail.eml", "Offer: offer.csv", "b-plan.md"]
+    from_a_server = material.Source("Company notes: pricing", "text", "49 euro")
+    assert [s.name for s in one_per_file(paths, [*sources, from_a_server])] == ["a-mail.eml", "b-plan.md"]
+    assert one_per_file(paths, sources)[1].text == "# Plan\n\nFour engineers."
+
+
+def test_two_files_with_the_same_name_keep_their_own_text(tmp_path):
+    from copilot.app import one_per_file
+
+    paths = []
+    for client in ("Acme", "Northwind"):
+        (tmp_path / client).mkdir()
+        paths.append(tmp_path / client / "offer.md")
+        paths[-1].write_text(f"Offer for {client}", encoding="utf-8")
+    assert [s.text for s in one_per_file(paths, material.load(paths))] == ["Offer for Acme", "Offer for Northwind"]
+
+
+def test_another_app_can_add_an_email_with_attachments(tmp_path):
+    from types import SimpleNamespace
+
+    from copilot.app import AddedMaterial
+
+    prompts = []
+    holder = {"copilot": SimpleNamespace(set_added=prompts.append)}
+    bridge = SimpleNamespace(added=SimpleNamespace(emit=lambda *a: None))
+    AddedMaterial(holder, bridge).add("Test app", "", None, str(_mail_with_sheet(tmp_path)))
+    assert "See the attached offer." in prompts[-1] and "Seat" in prompts[-1] and "49" in prompts[-1]
