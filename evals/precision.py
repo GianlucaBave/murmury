@@ -950,7 +950,9 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=f"answer model (default for {providers.DEFAULT}: {ANSWER_MODEL})",
     )
+    parser.add_argument("--quiet", action="store_true", help="enable Stay quiet when unsure")
     args = parser.parse_args(argv)
+    options = {"quiet": True} if args.quiet else {}
 
     service = providers.provider(args.provider)
     model = args.model or (ANSWER_MODEL if service.id == "anthropic" else None)
@@ -968,8 +970,13 @@ def main(argv: list[str] | None = None) -> int:
         fixture = load_fixture()
         if not fixture.questions:
             raise ValueError("precision fixture contains no questions")
-        copilot = build_copilot(service, key, model, fixture.prompt)
+        copilot = build_copilot(service, key, model, fixture.prompt, **options)
         answers = answer_questions(copilot, fixture.questions)
+        if args.quiet:
+            # Keep the existing accuracy rubric unchanged. Report silence separately.
+            skipped = [q for q, a in zip(fixture.questions, answers) if a.text.strip().upper().startswith("SKIP")]
+            unsupported = sum(q["kind"] == "not_in_docs" for q in skipped)
+            print(f"Quiet mode skipped {unsupported} out-of-document and {len(skipped) - unsupported} other questions")
         scores = score_answers(fixture, answers)
         if not scores:
             raise ValueError("precision evaluation produced no results")

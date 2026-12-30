@@ -29,6 +29,7 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
     if getattr(copilot, "gatekeeps", False):
         yield from respond_gated(copilot, line, before, asked)
         return
+    quiet = getattr(getattr(copilot, "style", None), "quiet_when_unsure", False)
     events: queue.Queue = queue.Queue()
     stop = threading.Event()
 
@@ -37,9 +38,20 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
         events.put(("verdict", "NEW" if verdict is None and asked else verdict))
 
     def write() -> None:
-        for part in copilot.answer(line):
+        question = f"Question asked directly: {line}" if quiet and asked else line
+        # Anthropic classifies separately. Hold just a possible SKIP prefix so even
+        # a split token cannot open a card before the completed answer arrives.
+        pending = ""
+        quiet_stream = quiet
+        for part in copilot.answer(question):
             if stop.is_set():
                 return  # leaving the stream closes the request: no more tokens billed
+            if quiet_stream and isinstance(part, str):
+                pending += part
+                prefix = pending.strip().upper()
+                if "SKIP".startswith(prefix) or prefix.startswith("SKIP"):
+                    continue
+                part, quiet_stream = pending, False
             events.put(("done", part) if isinstance(part, Answer) else ("chunk", part))
 
     threading.Thread(target=check, daemon=True).start()
@@ -77,6 +89,12 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
                 elif held:
                     yield Show("live-chunk", "".join(held), time.perf_counter())
                     held = []
+            if quiet and value.text.strip().upper().startswith("SKIP"):
+                if isinstance(verdict, Prepared):
+                    yield Show("live-done", verdict.answer, time.perf_counter())
+                else:
+                    yield Show("dropped", "", time.perf_counter())
+                return
             yield Show("live-done", value.text, time.perf_counter())
             return
 
@@ -97,7 +115,7 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
                     yield Show("live-chunk", held, time.perf_counter())
                 yield Show("live-done", part.text, time.perf_counter())
             return
-        if held is not None and len(held) < len(SKIP):
+        if held is not None:
             held += part
             if len(held.strip()) < len(SKIP):
                 continue

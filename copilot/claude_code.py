@@ -34,6 +34,13 @@ follow-up that only names a topic or a figure ("and the margin in year three?") 
 ASKED = "Question asked directly (always answer it from the documents; never reply SKIP): "
 
 
+def gate(style: Style) -> str:
+    if not style.quiet_when_unsure:
+        return GATE
+    return GATE + ("\nIf unsure whether the last line requests an answer from the user, reply exactly SKIP."
+                   " Keep clear follow-ups, even very short ones.")
+
+
 def last_line(question: str, before: str, asked: bool) -> str:
     """The end of the message: the line heard on the call, or a question asked directly."""
     if asked:
@@ -92,7 +99,7 @@ class ClaudeCodeCopilot:
         self.folder = Path(tempfile.mkdtemp(prefix="murmury-"))  # private to the user (mode 700)
         atexit.register(shutil.rmtree, self.folder, True)
         self.prompt = self.folder / "system.txt"
-        self.prompt.write_text(instructions(situation, self.style) + "\n" + GATE + "\n\n" + material, encoding="utf-8")
+        self.prompt.write_text(instructions(situation, self.style) + "\n" + gate(self.style) + "\n\n" + material, encoding="utf-8")
         # an API key in the environment would make `claude` bill it instead of using the user's login
         self.env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
         self.history: list[tuple[str, str]] = []

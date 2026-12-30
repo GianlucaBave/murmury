@@ -918,6 +918,7 @@ def main(argv: list[str] | None = None) -> None:
         config = dialog.config()
         args.docs, args.situation, args.vocabulary = config.docs, config.situation, config.vocabulary
         args.prepare, args.model, args.style = config.prepare, config.model, config.style
+        args.style.quiet_when_unsure = config.quiet_when_unsure
         args.provider = config.provider
         args.address = config.address
         args.material = config.material
@@ -926,6 +927,9 @@ def main(argv: list[str] | None = None) -> None:
         args.style = load_style()
         args.provider = args.provider or default_provider()
         company = managed.load()
+        forced = company.quiet_when_unsure if company else None
+        args.style.quiet_when_unsure = (forced if forced is not None else
+                                        settings_store().value("quiet_when_unsure", "false") == "true")
         fixed_model = company.model if company and company.provider == args.provider else ""
         args.model = (args.model or fixed_model or settings_store().value(f"model_{args.provider}")
                       or "claude-sonnet-5-5")
