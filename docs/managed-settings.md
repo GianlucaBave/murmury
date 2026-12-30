@@ -71,6 +71,7 @@ To try settings without installing them, point the `MURMURY_MANAGED_CONFIG` envi
 | `allowed_providers` | no | The services people may pick. Default: only `provider`. |
 | `locked` | no | Default `true`: people cannot change the service or its address. |
 | `ca_bundle` | no | The company's certificate authority, for an `https://` server with an internal certificate. |
+| `quiet_when_unsure` | no | Set to `true` or `false` to fix “Stay quiet when unsure” independently of the service lock. Omit to let people choose (off by default). |
 | `block_outside_requests` | no | Default `true`: Murmury contacts nothing outside the company (the suggested-models list, source icons). |
 | `mcp_servers` | no | The MCP document servers everyone reads, same shape as `mcpServers` in [`mcp.json`](mcp-json.md). People cannot add others. |
 | `mcp_server` | no | Other apps following the call: `{"enabled": false}` turns it off; `{"tools": ["call_status"]}` limits what they may use. |

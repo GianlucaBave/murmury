@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 
 from .answer import Answer, Style, Usage, instructions
-from .claude_code import GATE, last_line
+from .claude_code import gate, last_line
 from .providers import Provider
 
 
@@ -48,7 +48,7 @@ class OpenAICopilot:
         self.client = OpenAI(api_key=key, base_url=provider.base_url, timeout=60 if provider.key_required else 600)
         self.style = style or Style()
         self.model = model
-        self.system = self.documents = instructions(situation, self.style) + "\n" + GATE + "\n\n" + material
+        self.system = self.documents = instructions(situation, self.style) + "\n" + gate(self.style) + "\n\n" + material
         self.history: list[tuple[str, str]] = []
         # optional fields, dropped one by one if the service refuses them
         self.optional = {"stream_options": {"include_usage": True}, **provider.options,
@@ -93,7 +93,8 @@ class OpenAICopilot:
     def answer(self, question: str, before: str = "", asked: bool = False) -> Iterator[str | Answer]:
         started, first, parts, usage = time.perf_counter(), None, [], Usage()
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
-        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
+        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(
+            question, before, asked, quiet=self.style.quiet_when_unsure)
         stream = self._call(content, 300 + 60 * self.style.lines)
         try:
             for chunk in stream:

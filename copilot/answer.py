@@ -28,6 +28,7 @@ class Style:
     language: str = ""        # empty: the language of the question
     extra: str = ""           # the user's own instructions
     format: str = "talking"   # talking (spoken sentences), facts (label: data), script (read as is)
+    quiet_when_unsure: bool = False
 
 
 PRESETS = {
@@ -45,6 +46,34 @@ one and it bears on the question.""",
     "cautious": """- Be careful and precise: say whether each figure is measured, estimated or forecast, and give the \
 main limit the material states when it bears on the question.""",
 }
+
+DEFAULT_COVERAGE = """- If the material implies an answer (for example, it plans no further round), give it. If the question asks \
+for something the material does not have, answer the part it has and make the last line "- Not in plan: \
+<what is missing>" (in the answer's language: "- Non nel piano: ..."); it counts toward the maximum. If it has nothing relevant: "SAY: That is not in our plan yet." and at most one line \
+with the closest fact."""
+
+QUIET_COVERAGE = """- Before writing a card, check that the material directly supports the requested answer.
+If nothing answers the question, or the evidence is too uncertain, reply exactly SKIP and nothing else,
+in every language. This overrides the SAY format. A related fact alone is not an answer.
+If the material clearly answers only part of the question, give that part and identify what is missing.
+For a question marked "Question asked directly", always respond, stating any gap in the documents."""
+
+# Decide whether to show a card before applying its format. Keep invented
+# example figures out of the evidence available to a quiet answer.
+QUIET_INSTRUCTIONS = """You help the user during a live call: {situation}.
+{coverage}
+- Use earlier turns only to resolve follow-ups. Only the supplied material is evidence.
+- Check the exact subject, version, unit and period. If sources disagree, flag the conflict
+  rather than selecting a figure. Never guess or calculate a missing number.
+- Preserve the source's meaning and distinguish estimates from commitments.
+{extra}
+Only for a supported answer or a direct question, use this format:
+SAY: one spoken sentence of at most {say_words} words, at most one number{said}.
+{slots}
+Use {lines} {quiet_format}
+{language} {tone}
+When skipping, output only SKIP, without a SAY line, explanation or translation."""
+
 
 ANSWER_INSTRUCTIONS = """You help the user during a live call: {situation}. Someone on the call has just asked \
 a question. Write what the user should say, from the material below and nothing else. The user glances at \
@@ -79,10 +108,7 @@ estimate; never call one a target.
 profitable."), the lines say what changes and what the plan does.
 - Earlier questions and answers of this call come before the question: use them for follow-ups ("what do \
 you mean by...") and stay consistent.
-- If the material implies an answer (for example, it plans no further round), give it. If the question asks \
-for something the material does not have, answer the part it has and make the last line "- Not in plan: \
-<what is missing>" (in the answer's language: "- Non nel piano: ..."); it counts toward the maximum. If it has nothing relevant: "SAY: That is not in our plan yet." and at most one line \
-with the closest fact.
+{coverage}
 {extra}
 Examples (invented figures, only to show the form):
 {examples}
@@ -102,7 +128,10 @@ def instructions(situation: str, style: Style) -> str:
     form = FORMATS.get(style.format, FORMATS["talking"])
     slot = form["slot"].format(words=style.line_words, numbers=numbers) + (" [source]" if style.sources else "")
     slots = "\n".join([slot] * style.lines)
-    text = ANSWER_INSTRUCTIONS.format(
+    template = QUIET_INSTRUCTIONS if style.quiet_when_unsure else ANSWER_INSTRUCTIONS
+    text = template.format(
+        quiet_format=form["quiet_format"],
+        coverage=QUIET_COVERAGE if style.quiet_when_unsure else DEFAULT_COVERAGE,
         situation=situation, say_words=style.say_words,
         write_in=(f" Write the answer in {style.language}, whatever the language of the question or the material."
                   if style.language else ""), line_words=style.line_words, numbers=numbers,
@@ -120,6 +149,7 @@ def instructions(situation: str, style: Style) -> str:
 
 FORMATS = {
     "talking": {
+        "quiet_format": "Use short, self-contained spoken sentences in our voice.",
         "slot": "- A sentence the user can say as is, at most {words} words, {numbers}",
         "how": """How the lines read: the user reads them aloud and then talks around them, so each line is a \
 short spoken sentence in the user's voice ("we", "our"), with a subject and a verb, one idea each, never a \
@@ -145,6 +175,7 @@ Bad: "- Pipeline: 24% win rate; at 19% Year 5 EBITDA falls 33% [§9.7]" (a label
 connect while talking)""",
     },
     "facts": {
+        "quiet_format": "Write each fact as a keyword followed by a short phrase.",
         "slot": "- Keyword: a phrase of at most {words} words, {numbers}",
         "how": """How the lines read: each line is one fact the user can quote, as "Keyword: phrase", the \
 keyword naming what the fact is about. The lines are reference, not sentences to read aloud.""",
@@ -161,6 +192,7 @@ SAY: Of €2 million spent in two years, 40% builds sales.
 - Onboarding and support: 15%, setting up and serving customers [Figure 6]""",
     },
     "script": {
+        "quiet_format": "Write consecutive sentences the user can read aloud as a short script.",
         "slot": "- The next sentence of the answer, at most {words} words, {numbers}",
         "how": """How the lines read: the SAY line and the lines, read aloud in order, are the whole answer, \
 like a short script the user can read almost word for word. Each line is the next sentence: it follows from \
@@ -311,7 +343,7 @@ themselves.
 information wanted, even if worded differently).
 - NEW: any other request for information, opinion or explanation, with or without a question mark: "how \
 many...", "walk me through...", "tell me about...", "what if...", and short follow-ups that only name a \
-topic or a figure ("and the margin in year three?"). If in doubt between NO and NEW, choose NEW.
+topic or a figure ("and the margin in year three?"). {doubt}
 Reply with exactly one token: NO, NEW, or a number.
 
 Prepared questions:
@@ -342,6 +374,11 @@ class PreparedCopilot(Copilot):
         )
         return [q.strip("-• ").strip() for q in _text(response).splitlines() if q.strip()][:n]
 
+    def _classification_prompt(self, questions: str) -> str:
+        doubt = ("If unsure whether a request is directed to the user, choose NO."
+                 if self.style.quiet_when_unsure else "If in doubt between NO and NEW, choose NEW.")
+        return CLASSIFY_INSTRUCTIONS.format(questions=questions, doubt=doubt)
+
     def prepare(self, questions: list[str], workers: int = 6) -> list[Prepared]:
         from concurrent.futures import ThreadPoolExecutor
 
@@ -354,13 +391,15 @@ class PreparedCopilot(Copilot):
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             self.prepared = list(pool.map(one, questions))
-        self._classify_system = CLASSIFY_INSTRUCTIONS.format(
+        if self.style.quiet_when_unsure:
+            self.prepared = [p for p in self.prepared if not p.answer.strip().upper().startswith("SKIP")]
+        self._classify_system = self._classification_prompt(
             questions="\n".join(f"{i}. {p.question}" for i, p in enumerate(self.prepared, start=1)))
         return self.prepared
 
     def classify(self, line: str, before: str = "") -> str | Prepared | None:
         """None if not a question; a Prepared answer if one covers it; "NEW" otherwise."""
-        system = getattr(self, "_classify_system", CLASSIFY_INSTRUCTIONS.format(questions="(none)"))
+        system = getattr(self, "_classify_system", None) or self._classification_prompt("(none)")
         context = f"Previous line: {before}\n" if before else ""
         response = self.api.messages.create(
             model=DETECT_MODEL, max_tokens=4, system=system,
@@ -372,4 +411,6 @@ class PreparedCopilot(Copilot):
             return None
         if verdict.isdigit() and 1 <= int(verdict) <= len(getattr(self, "prepared", [])):
             return self.prepared[int(verdict) - 1]
+        if self.style.quiet_when_unsure and verdict != "NEW":
+            return None
         return "NEW"

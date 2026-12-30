@@ -253,7 +253,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="run the hard multilingual dataset and report results separately by language")
     parser.add_argument("--json", type=Path, metavar="PATH",
                         help="also write the results to this file as JSON")
+    parser.add_argument("--quiet", action="store_true", help="enable Stay quiet when unsure")
     args = parser.parse_args(argv)
+    options = {"quiet": True} if args.quiet else {}
     status_index = 2 if args.hard else 1
 
     service = providers.provider(args.provider)
@@ -271,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     for model in args.model:
         try:
             results = evaluate(
-                lambda prompt: build_copilot(service, key, model, prompt),
+                lambda prompt: build_copilot(service, key, model, prompt, **options),
                 max(args.runs, 1),
                 path=dataset,
             )

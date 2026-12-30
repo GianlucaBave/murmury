@@ -156,13 +156,15 @@ def evaluate(make_copilot: Callable[[str], object], runs: int = 1, versions=VERS
     return results
 
 
-def build_copilot(service: providers.Provider, key: str | None, model: str, prompt: str):
+def build_copilot(service: providers.Provider, key: str | None, model: str, prompt: str, *, quiet: bool = False):
     """The same copilot the app builds for this service (copilot/app.py, start())."""
+    from copilot.answer import Style
+    style = Style(quiet_when_unsure=quiet)
     if service.id == "anthropic":
         from copilot.answer import Copilot, client
-        return Copilot(prompt, SITUATION, model, client(key))
+        return Copilot(prompt, SITUATION, model, client(key), style=style)
     from copilot.openai_copilot import OpenAICopilot
-    return OpenAICopilot(prompt, SITUATION, service, key or "local", model)
+    return OpenAICopilot(prompt, SITUATION, service, key or "local", model, style=style)
 
 
 # -- report -------------------------------------------------------------------------------------

@@ -1245,3 +1245,19 @@ def test_symmetric_lone_three_digit_group_handling():
     )
     assert s_bad.invented_numbers == ("22.050",)
     assert s_bad.right_answer is False
+
+
+def test_quiet_report_separates_silence_from_numerical_reliability(capsys):
+    from dataclasses import replace
+
+    skipped = replace(cli_score("not_in_docs"), answer=" skip ")
+    precision.report_quiet([
+        skipped, replace(skipped, kind="lookup"), cli_score("lookup"),
+        cli_score("calculation", invented_numbers=("42",)), replace(skipped, answer=""),
+    ])
+    output = capsys.readouterr().out
+    assert "1 out-of-document and 1 other" in output
+    assert "lookup skipped 1/2" in output
+    assert "non-skipped answers: 1/2" in output
+    precision.report_quiet([skipped])
+    assert "non-skipped answers: N/A" in capsys.readouterr().out
