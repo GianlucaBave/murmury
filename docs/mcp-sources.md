@@ -11,7 +11,8 @@ setting, see the [mcp.json reference](mcp-json.md).
 
 ## Notion
 
-Open **Sources** from Murmury's sidebar. Choose **Add a server**, give the server a name, and paste:
+Open **Sources** from Murmury's sidebar. Under **Ready to add**, find **Notion** and choose **Add**.
+Alternatively, choose **Add a server**, give the server a name, and paste this configuration:
 
 ```json
 {

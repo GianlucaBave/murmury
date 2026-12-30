@@ -166,10 +166,8 @@ def test_ctrl_c_quits_the_app(monkeypatch):
     app = QApplication.instance() or QApplication([])
     before = signal.getsignal(signal.SIGINT)
     tick = quit_on_ctrl_c(app)
-    handler = signal.getsignal(signal.SIGINT)
     try:
-        # Calling the registered handler from Qt avoids broadcasting a real Ctrl+C to the test runner on Windows.
-        QTimer.singleShot(50, lambda: handler(signal.SIGINT, None))
+        QTimer.singleShot(50, lambda: os.kill(os.getpid(), signal.SIGINT))
         QTimer.singleShot(3000, lambda: app.exit(1))  # failsafe: Ctrl+C was not handled
         assert app.exec() == 0
     finally:
