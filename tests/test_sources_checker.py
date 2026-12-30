@@ -408,7 +408,7 @@ def test_unknown_formats_like_email_and_icalendar_fall_back_to_filename(tmp_path
     assert check_tag("offer.eml, Prices", email) is True
     assert check_tag("offer.eml", email) is True
     assert check_tag("other.eml, Prices", email) is False
-    assert check_tag("Prices", email) is False
+    assert check_tag("Prices", email) is True
     assert check_tag("empty.eml, Prices", empty_email) is False
 
     assert check_tag("kickoff.ics, Kickoff meeting", ical) is True
@@ -417,6 +417,7 @@ def test_unknown_formats_like_email_and_icalendar_fall_back_to_filename(tmp_path
 
     paths = [tmp_path / "offer.eml", tmp_path / "kickoff.ics"]
     loaded = [email, ical]
+    assert source_index("Prices", [tmp_path / "offer.eml"], [email]) == 0
     assert source_index("offer.eml, Prices", paths, loaded) == 0
     assert source_index("kickoff.ics, Kickoff meeting", paths, loaded) == 1
     assert 'href="murmury-source:0?' in answer_html("- Seats cost 45 EUR [offer.eml, Prices]", paths, loaded)
