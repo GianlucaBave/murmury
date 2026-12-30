@@ -936,6 +936,23 @@ def report(scores: list[QuestionScore]) -> bool:
     return all_passed
 
 
+def report_quiet(scores: list[QuestionScore]) -> None:
+    """Separate skipped turns from numerical errors on the remaining answers."""
+    skipped = [s for s in scores if s.answer.strip().upper().startswith("SKIP")]
+    unsupported = sum(s.kind == "not_in_docs" for s in skipped)
+    print(f"Quiet mode skipped {unsupported} out-of-document and {len(skipped) - unsupported} other questions")
+    for kind in QUESTION_KINDS:
+        total = sum(s.kind == kind for s in scores)
+        if total:
+            print(f"  {kind} skipped {sum(s.kind == kind for s in skipped)}/{total}")
+    answered = [s for s in scores if s.answer.strip() and not s.answer.strip().upper().startswith("SKIP")]
+    if answered:
+        flagged = sum(not s.numbers_supported for s in answered)
+        print(f"Invented-number flags among nonempty, non-skipped answers: {flagged}/{len(answered)}")
+    else:
+        print("Invented-number flags among nonempty, non-skipped answers: N/A")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the precision evaluation using the selected provider and model."""
     parser = argparse.ArgumentParser(description="Evaluate answer precision against call material")
@@ -972,14 +989,11 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("precision fixture contains no questions")
         copilot = build_copilot(service, key, model, fixture.prompt, **options)
         answers = answer_questions(copilot, fixture.questions)
-        if args.quiet:
-            # Keep the existing accuracy rubric unchanged. Report silence separately.
-            skipped = [q for q, a in zip(fixture.questions, answers) if a.text.strip().upper().startswith("SKIP")]
-            unsupported = sum(q["kind"] == "not_in_docs" for q in skipped)
-            print(f"Quiet mode skipped {unsupported} out-of-document and {len(skipped) - unsupported} other questions")
         scores = score_answers(fixture, answers)
         if not scores:
             raise ValueError("precision evaluation produced no results")
+        if args.quiet:
+            report_quiet(scores)
         passed = report(scores)
     except Exception as error:
         print(f"Precision evaluation failed: {error}", file=sys.stderr)

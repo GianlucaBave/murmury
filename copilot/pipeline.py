@@ -48,6 +48,38 @@ _RHETORICAL = re.compile(
 )
 
 
+# Only isolate a request after a leading audio check or an explicit expression
+# of interest. Keep all qualifiers in the request, including negation and dates.
+_MIXED_AUDIO = re.compile(
+    _AUDIO.pattern + r"(?:[,?]\s*|\s+)(?:and|e|und)\s+(.+\?)", re.IGNORECASE
+)
+_INDIRECT = re.compile(
+    r"(?:i (?:keep )?wonder|i(?: would|'d) like to (?:know|find out)"
+    r"|i(?: am|'m| would be) (?:interested in|curious about)"
+    r"|mi chiedo|vorrei sapere|ich frage mich|mich würde interessieren)"
+    r"(?:,\s*|\s+)(.+)", re.IGNORECASE
+)
+
+
+def request_focus(line: str) -> str | None:
+    """Suggest a topic for the evidence check without forcing a direct answer."""
+    text = line.strip().replace("’", "'")
+    mixed = _MIXED_AUDIO.fullmatch(text)
+    if mixed:
+        return line.strip()[mixed.start(1):]
+    indirect = _INDIRECT.fullmatch(text)
+    if not indirect:
+        return None
+    topic = line.strip()[indirect.start(1):]
+    # A statement of interest can just be small talk. Require an embedded
+    # question or a specific noun phrase, rather than a bare personal remark.
+    if re.match(r"(?:whether|if|who|what|where|when|why|which|how|the"
+                r"|se|chi|che|cosa|dove|quando|come|quanto|quale|perché"
+                r"|ob|wer|was|wann|wo|wie|warum|welche)\b", topic, re.IGNORECASE):
+        return topic
+    return None
+
+
 def _quiet_non_request(line: str) -> bool:
     text = " ".join(line.casefold().replace("’", "'").split())
     if text.count("?") != 1:

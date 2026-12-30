@@ -93,7 +93,8 @@ class OpenAICopilot:
     def answer(self, question: str, before: str = "", asked: bool = False) -> Iterator[str | Answer]:
         started, first, parts, usage = time.perf_counter(), None, [], Usage()
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
-        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
+        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(
+            question, before, asked, quiet=self.style.quiet_when_unsure)
         stream = self._call(content, 300 + 60 * self.style.lines)
         try:
             for chunk in stream:

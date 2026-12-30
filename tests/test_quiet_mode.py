@@ -127,3 +127,83 @@ def test_default_and_direct_input_bypass_quiet_filter(quiet, asked):
     answer = Mock(return_value=iter([Answer(line, "SAY: Five percent", 0, 0)]))
     copilot = SimpleNamespace(style=Style(quiet_when_unsure=quiet), gatekeeps=True, answer=answer)
     assert list(respond(copilot, line, asked=asked))[-1].kind == "live-done"
+
+
+def test_quiet_eval_and_call_put_evidence_check_after_history():
+    copilot = build_copilot(providers.provider("ollama"), None, "example", "Our terms", quiet=True)
+    copilot.remember("When do we ship?", "SAY: In June.")
+    sent = "Answer the information request"
+
+    def iter_stream():
+        yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="SKIP"))])
+
+    copilot._call = Mock(side_effect=lambda *args: iter_stream())
+    result = list(copilot.answer("And the warranty?"))[-1]
+    assert result.text == "SKIP"
+    prompt = copilot._call.call_args.args[0]
+    assert prompt.index("In June") < prompt.index(sent) < prompt.index("And the warranty?")
+    assert "Examples (invented figures" not in copilot.system
+    assert "19%" not in copilot.system
+    assert copilot._call.call_count == 1
+    list(copilot.answer("And the warranty?", asked=True))
+    direct = copilot._call.call_args.args[0]
+    assert sent not in direct
+    assert "never reply SKIP" in direct
+
+
+def test_default_heard_line_is_unchanged():
+    from copilot.claude_code import last_line
+
+    assert last_line("And shipping?", "Okay.", False) == "Line before: Okay.\nLast line heard: And shipping?"
+
+
+@pytest.mark.parametrize("line", [
+    "I would be interested in the return period.",
+    "Can you hear me, and when does the train leave?",
+    "Vorrei sapere se è inclusa la consegna.",
+    "Mi sentite bene e quando scade la garanzia?",
+    "Mich würde interessieren, wer den Versand bezahlt.",
+    "Hört ihr mich und wann öffnet das Büro?",
+])
+def test_indirect_and_mixed_requests_keep_the_evidence_check(line):
+    copilot = build_copilot(providers.provider("ollama"), None, "example", "Terms", quiet=True)
+
+    def stream(*args):
+        yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="SKIP"))])
+
+    copilot._call = Mock(side_effect=stream)
+    assert [event.kind for event in respond(copilot, line)] == ["dropped"]
+    assert copilot._call.call_count == 1
+    message = copilot._call.call_args.args[0]
+    assert message.startswith("Information requested: ")
+    assert "no evidence" in message and "never reply SKIP" not in message
+    assert message.endswith("output only SKIP.")
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("I’d like to know whether refunds exclude tax.", "whether refunds exclude tax."),
+    ("Mi chiedo se il rinnovo sia gratuito.", "se il rinnovo sia gratuito."),
+    ("Ich frage mich, ob das im Mai noch gilt.", "ob das im Mai noch gilt."),
+    ("Can everyone hear me, and which routes run on holidays?", "which routes run on holidays?"),
+    ("Mi sentite e quanto costa il rinnovo?", "quanto costa il rinnovo?"),
+    ("Hört ihr mich und gilt das auch für Kinder?", "gilt das auch für Kinder?"),
+])
+def test_focus_preserves_scope_and_respects_explicit_input(line, expected):
+    from copilot.claude_code import ASKED, last_line
+
+    prompt = last_line(line, "Prior turn", False, quiet=True)
+    assert prompt.startswith("Line before: Prior turn\nInformation requested: " + expected + "\n")
+    assert last_line(line, "", False) == "Last line heard: " + line
+    assert last_line(line, "", True, quiet=True) == ASKED + line
+
+
+@pytest.mark.parametrize("line", [
+    "Can you hear me?", "I wonder.", "They asked if I wonder whether it works.",
+    "Mi sentite? Dicevo che abbiamo finito.", "Ich frage mich selbst.",
+    "Who can tell me the price?", "I am not interested in the renewal.",
+    "I am interested in hiking.", "I wonder about that sometimes.",
+])
+def test_other_lines_keep_normal_question_check(line):
+    from copilot.claude_code import last_line
+
+    assert last_line(line, "", False, quiet=True).endswith("Last line heard: " + line)

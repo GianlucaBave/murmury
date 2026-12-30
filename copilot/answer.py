@@ -58,6 +58,23 @@ in every language. This overrides the SAY format. A related fact alone is not an
 If the material clearly answers only part of the question, give that part and identify what is missing.
 For a question marked "Question asked directly", always respond, stating any gap in the documents."""
 
+# Decide whether to show a card before applying its format. Keep invented
+# example figures out of the evidence available to a quiet answer.
+QUIET_INSTRUCTIONS = """You help the user during a live call: {situation}.
+{coverage}
+- Use earlier turns only to resolve follow-ups. Only the supplied material is evidence.
+- Check the exact subject, version, unit and period. If sources disagree, flag the conflict
+  rather than selecting a figure. Never guess or calculate a missing number.
+- Preserve the source's meaning and distinguish estimates from commitments.
+{extra}
+Only for a supported answer or a direct question, use this format:
+SAY: one spoken sentence of at most {say_words} words, at most one number{said}.
+{slots}
+Use {lines} {quiet_format}
+{language} {tone}
+When skipping, output only SKIP, without a SAY line, explanation or translation."""
+
+
 ANSWER_INSTRUCTIONS = """You help the user during a live call: {situation}. Someone on the call has just asked \
 a question. Write what the user should say, from the material below and nothing else. The user glances at \
 it while speaking: it must be readable in three seconds.{write_in}
@@ -111,7 +128,9 @@ def instructions(situation: str, style: Style) -> str:
     form = FORMATS.get(style.format, FORMATS["talking"])
     slot = form["slot"].format(words=style.line_words, numbers=numbers) + (" [source]" if style.sources else "")
     slots = "\n".join([slot] * style.lines)
-    text = ANSWER_INSTRUCTIONS.format(
+    template = QUIET_INSTRUCTIONS if style.quiet_when_unsure else ANSWER_INSTRUCTIONS
+    text = template.format(
+        quiet_format=form["quiet_format"],
         coverage=QUIET_COVERAGE if style.quiet_when_unsure else DEFAULT_COVERAGE,
         situation=situation, say_words=style.say_words,
         write_in=(f" Write the answer in {style.language}, whatever the language of the question or the material."
@@ -130,6 +149,7 @@ def instructions(situation: str, style: Style) -> str:
 
 FORMATS = {
     "talking": {
+        "quiet_format": "Use short, self-contained spoken sentences in our voice.",
         "slot": "- A sentence the user can say as is, at most {words} words, {numbers}",
         "how": """How the lines read: the user reads them aloud and then talks around them, so each line is a \
 short spoken sentence in the user's voice ("we", "our"), with a subject and a verb, one idea each, never a \
@@ -155,6 +175,7 @@ Bad: "- Pipeline: 24% win rate; at 19% Year 5 EBITDA falls 33% [§9.7]" (a label
 connect while talking)""",
     },
     "facts": {
+        "quiet_format": "Write each fact as a keyword followed by a short phrase.",
         "slot": "- Keyword: a phrase of at most {words} words, {numbers}",
         "how": """How the lines read: each line is one fact the user can quote, as "Keyword: phrase", the \
 keyword naming what the fact is about. The lines are reference, not sentences to read aloud.""",
@@ -171,6 +192,7 @@ SAY: Of €2 million spent in two years, 40% builds sales.
 - Onboarding and support: 15%, setting up and serving customers [Figure 6]""",
     },
     "script": {
+        "quiet_format": "Write consecutive sentences the user can read aloud as a short script.",
         "slot": "- The next sentence of the answer, at most {words} words, {numbers}",
         "how": """How the lines read: the SAY line and the lines, read aloud in order, are the whole answer, \
 like a short script the user can read almost word for word. Each line is the next sentence: it follows from \

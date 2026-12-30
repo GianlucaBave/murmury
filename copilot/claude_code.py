@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .answer import Answer, Style, Usage, instructions
+from .pipeline import request_focus
 
 SKIP = "SKIP"
 GATE = f"""
@@ -37,15 +38,29 @@ ASKED = "Question asked directly (always answer it from the documents; never rep
 def gate(style: Style) -> str:
     if not style.quiet_when_unsure:
         return GATE
-    return GATE + ("\nIf unsure whether the last line requests an answer from the user, reply exactly SKIP."
-                   " Keep clear follow-ups, even very short ones.")
+    return GATE + ("\nAn indirect request for facts is a question even without a question mark."
+                   " Keep short follow-ups. Ignore an audio check when a separate request follows it."
+                   " If unsure whether any request remains, reply exactly SKIP.")
 
 
-def last_line(question: str, before: str, asked: bool) -> str:
+def last_line(question: str, before: str, asked: bool, *, quiet: bool = False) -> str:
     """The end of the message: the line heard on the call, or a question asked directly."""
     if asked:
         return ASKED + question
-    return (f"Line before: {before}\n" if before else "") + f"Last line heard: {question}"
+    context = f"Line before: {before}\n" if before else ""
+    # Repeat the decision beside the question, after long documents and history.
+    if quiet:
+        focus = request_focus(question)
+        if focus:
+            return context + (
+                "Information requested: " + focus + "\n"
+                "Give the supported facts in SAY format. If the documents contain no evidence "
+                "for this request, output only SKIP."
+            )
+        context += ("Answer the information request, including indirect wording or a question after "
+                    "an audio check. Use the facts the documents support, even for a partial answer. "
+                    "If there is no request or no evidence for any part, output only SKIP.\n")
+    return context + f"Last line heard: {question}"
 
 
 def claude_path() -> str | None:
@@ -171,7 +186,8 @@ class ClaudeCodeCopilot:
     def answer(self, question: str, before: str = "", asked: bool = False) -> Iterator[str | Answer]:
         started, first, parts = time.perf_counter(), None, []
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
-        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
+        content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(
+            question, before, asked, quiet=self.style.quiet_when_unsure)
         usage = Usage()
         for attempt in range(2):  # a process silent for FIRST_TEXT_LIMIT seconds is replaced once
             process = self._take()
