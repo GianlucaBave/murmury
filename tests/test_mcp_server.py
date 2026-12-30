@@ -204,11 +204,8 @@ def test_a_request_without_the_right_token_is_refused(server):
 def test_only_this_computer_may_connect(server):
     ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
     host = f"127.0.0.1:{server.port}"
-    # Windows security software may abort loopback requests with foreign Host or Origin headers before the
-    # HTTP server can answer. Exercise those validations directly, then verify an allowed localhost request.
-    assert not mcp_server._local("https://evil.example")  # browser-origin protection
-    assert not mcp_server._local(f"evil.example:{server.port}")  # DNS rebinding
-    assert mcp_server._local(f"localhost:{server.port}")
+    assert post(server.url, ping, {"Origin": "https://evil.example"})[0] == 403  # a web page, through the browser
+    assert post(server.url, ping, {"Host": f"evil.example:{server.port}"})[0] == 403  # DNS rebinding
     session = open_session(server.url)
     assert post(server.url, ping, {"Origin": f"http://localhost:{server.port}", "Host": host, **session})[0] == 200
 
