@@ -263,7 +263,8 @@ The easiest way is the **Sources** page, in the sidebar of Murmury's home screen
 its JSON (as other MCP apps take it), or add a ready one: **Microsoft Learn** needs no account, **Notion** asks
 you to sign in. Each server shows its icon, whether it connects and what Murmury can read from it; a token you
 paste goes to the credential store, never into the file, and a server that runs a program on your computer is
-added only after you confirm it. Servers set by your organization are shown but cannot be removed.
+added only after you confirm it. Servers set by your organization are shown but cannot be removed. For step-by-step
+setup, see the [MCP sources guide](docs/mcp-sources.md).
 
 **Signing in.** When a server needs an account, its row shows **Sign in**: your browser opens, you sign in there
 (never in Murmury), and the tokens go to the credential store and are refreshed when they expire. This is the MCP
