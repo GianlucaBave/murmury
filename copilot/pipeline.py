@@ -8,6 +8,7 @@ and the live answer replaces it when complete. New question: the live answer str
 from __future__ import annotations
 
 import queue
+import re
 import threading
 import time
 from collections.abc import Iterator
@@ -23,13 +24,57 @@ class Show:
     at: float  # time.perf_counter()
 
 
+# A quoted question can look like a request even to a model that has the
+# documents. Only suppress a single, clearly framed utterance. Leave mixed
+# requests and unpunctuated speech to the normal question check.
+_READING = re.compile(
+    r"faq[, :]\s*(?:question|domanda|frage)\s+\d+\s*:"
+)
+_QUOTED = re.compile(
+    r"(?:i (?:am reading|will read)|i'm reading|it says|the (?:next |written )?question"
+    r"|sto leggendo|la domanda|ich lese|die (?:geschriebene )?frage)\b"
+    r"""[^?]*[\s:,][“"'«„]"""
+)
+_AUDIO = re.compile(
+    r"(?:sorry,? )?(?:can (?:you|everyone) hear me(?: clearly)?|is (?:my microphone working|the audio coming through)"
+    r"|mi sentite(?: bene)?|könnt ihr mich hören|hört ihr mich)"
+)
+_NARRATION = re.compile(
+    r"(?:i (?:was|am) (?:saying|explaining|talking)|dicevo|stavo spiegando|ich (?:sagte|erklärte))\b"
+)
+_RHETORICAL = re.compile(
+    r"(?:who (?:wouldn't|would not) (?:want|prefer)|isn't it obvious that"
+    r"|chi non vorrebbe|a chi non piacerebbe|wer (?:möchte keine?|hätte nicht gerne))\b"
+)
+
+
+def _quiet_non_request(line: str) -> bool:
+    text = " ".join(line.casefold().replace("’", "'").split())
+    if text.count("?") != 1:
+        return False
+    question, rest = text.split("?")
+    rest = rest.strip()
+    if _AUDIO.fullmatch(question.strip()):
+        return not rest or bool(_NARRATION.match(rest))
+    if re.fullmatch(r"""["'”»“][.!]?""", rest):
+        return bool(_QUOTED.match(question))
+    if not rest:
+        return bool(_READING.match(question) or _RHETORICAL.match(question))
+    # An explicit answer immediately after the question, in the same turn.
+    return bool(re.match(r"(?:yes|no|sì|ja|nein)[,.!]\s+"
+                         r"(?:it|we|they|there|è|si|può|sono|er|sie|es|wir|das)\b", rest))
+
+
 def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool = False) -> Iterator[Show]:
     """`asked`: the person typed the line, or another app asked it (mcp_server ask). It is a question by
     definition, so the check never drops it, even when the call already covered the same topic."""
+    quiet = getattr(getattr(copilot, "style", None), "quiet_when_unsure", False)
+    if quiet and not asked and _quiet_non_request(line):
+        yield Show("dropped", "", time.perf_counter())
+        return
     if getattr(copilot, "gatekeeps", False):
         yield from respond_gated(copilot, line, before, asked)
         return
-    quiet = getattr(getattr(copilot, "style", None), "quiet_when_unsure", False)
     events: queue.Queue = queue.Queue()
     stop = threading.Event()
 

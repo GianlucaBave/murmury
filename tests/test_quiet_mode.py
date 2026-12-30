@@ -81,3 +81,49 @@ def test_direct_question_survives_the_classifier_and_streams():
     copilot.answer.assert_called_once_with("Question asked directly: How many?")
     assert events[-1].kind == "live-done"
     assert "".join(e.text for e in events if e.kind == "live-chunk") == "SAY: Ten"
+
+
+@pytest.mark.parametrize("gated", [False, True])
+@pytest.mark.parametrize("line", [
+    "I’m reading the slide: “When do we ship?”",
+    "FAQ: Domanda 5: Dove si trova l'ufficio?",
+    "Ist der Vertrag gültig? Ja, er gilt noch.",
+    "Who wouldn't want a shorter meeting?",
+    "Mi sentite? Dicevo che abbiamo finito.",
+    "Hört ihr mich? Ich erklärte gerade den Ablauf.",
+    "CAN YOU HEAR ME?   I was saying the vote is over.",
+])
+def test_quiet_non_requests_never_start_a_model_call(gated, line):
+    copilot = SimpleNamespace(style=Style(quiet_when_unsure=True), gatekeeps=gated,
+                              classify=Mock(), answer=Mock())
+    assert [event.kind for event in respond(copilot, line)] == ["dropped"]
+    copilot.classify.assert_not_called()
+    copilot.answer.assert_not_called()
+
+
+@pytest.mark.parametrize("line", [
+    "Can you hear me? What is the deadline?",
+    "Can you hear me? Please explain the new policy.",
+    "Mi sentite e quanto costa il biglietto?",
+    "Hört ihr mich? Und der Preis?",
+    "I wonder whether the offer still stands.",
+    "And next quarter?",
+    "It says we're late. What changed?",
+    "FAQ updates are due. Who owns them?",
+    "Tell me the total",
+    "Question 2: What will we need?",
+    'It says "pending" on the form. What happens next?',
+    "Who would prefer the earlier flight?",
+])
+def test_quiet_preserves_requests(line):
+    answer = Mock(return_value=iter([Answer(line, "SAY: Friday", 0, 0)]))
+    copilot = SimpleNamespace(style=Style(quiet_when_unsure=True), gatekeeps=True, answer=answer)
+    assert list(respond(copilot, line))[-1].kind == "live-done"
+
+
+@pytest.mark.parametrize("quiet, asked", [(False, False), (True, True)])
+def test_default_and_direct_input_bypass_quiet_filter(quiet, asked):
+    line = "FAQ, Question 7: What is the rate?"
+    answer = Mock(return_value=iter([Answer(line, "SAY: Five percent", 0, 0)]))
+    copilot = SimpleNamespace(style=Style(quiet_when_unsure=quiet), gatekeeps=True, answer=answer)
+    assert list(respond(copilot, line, asked=asked))[-1].kind == "live-done"
