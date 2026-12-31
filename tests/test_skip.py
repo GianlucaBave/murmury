@@ -796,3 +796,35 @@ def test_fifth_batch_has_expected_counts_and_no_existing_duplicates():
 
     assert not (set(texts) & existing)
     assert len(batch[1]) == 40
+
+
+def test_all_five_batches_load_as_200_balanced_unique_lines():
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_names = [f"skip-lines-batch-{i}.json" for i in range(1, 6)]
+
+    batches = [s.load(fixtures / name)[1] for name in batch_names]
+    lines = [line for batch in batches for line in batch]
+
+    assert len(lines) == 200
+    assert Counter(line.expect for line in lines) == {
+        s.ANSWER: 100,
+        s.SKIP: 100,
+    }
+
+    texts = [line.text.strip().casefold() for line in lines]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+    ):
+        existing_lines = s.load(fixtures / name)[1]
+        existing.update(line.text.strip().casefold() for line in existing_lines)
+
+    assert not (set(texts) & existing)
+    assert all(line.before.strip() for line in lines if line.kind == "follow-up")
