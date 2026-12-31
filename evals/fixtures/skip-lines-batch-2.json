@@ -1,0 +1,246 @@
+{
+  "document": "product-a.md",
+  "lines": [
+    {
+      "line": "Is the Lumo L2 an LED lamp?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What sort of base does the lamp have?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How many lumens does it produce?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What's the minimum colour temperature in Kelvin?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "And what is the maximum Kelvin setting?",
+      "expect": "answer",
+      "kind": "follow-up",
+      "before": "What's the minimum colour temperature in Kelvin?",
+      "lang": "en"
+    },
+    {
+      "line": "How much power does the Lumo L2 consume in watts?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What's the length of the USB-C cable in the package?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Would this lamp work well on a study desk?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Is the lamp's arm flexible?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is the weight of the lamp in kilograms?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How tall is the lamp when its arm is fully raised?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Can I adjust the lamp's colour temperature?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Is a quick start card included in the box?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Which colours can I choose from?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Does the Lumo L2 have a weighted base?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How much would six units cost before tax?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "What's the price for eight lamps before tax?",
+      "expect": "answer",
+      "kind": "request",
+      "lang": "en"
+    },
+    {
+      "line": "Can it be used outdoors in the rain?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "How many years is the warranty?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Does the lamp have a built-in rechargeable battery?",
+      "expect": "answer",
+      "kind": "not in document",
+      "lang": "en"
+    },
+    {
+      "line": "Priya, could you share the meeting notes with us?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "en"
+    },
+    {
+      "line": "Can somebody let me into the waiting room?",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Let's pause here until the others arrive.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Are we still waiting for the project manager?",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "I think the audio is coming through twice.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "en"
+    },
+    {
+      "line": "That reminds me, I need to call my sister later.",
+      "expect": "skip",
+      "kind": "personal comment",
+      "lang": "en"
+    },
+    {
+      "line": "The next speaker will take over in a minute.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Would you mind muting your microphone, Alex?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "en"
+    },
+    {
+      "line": "Honestly, that's a good point.",
+      "expect": "skip",
+      "kind": "conversation filler",
+      "lang": "en"
+    },
+    {
+      "line": "I lost track of what we were discussing.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "en"
+    },
+    {
+      "line": "Giulia, puoi condividere lo schermo?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "it"
+    },
+    {
+      "line": "Aspettiamo ancora qualche minuto prima di iniziare.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "it"
+    },
+    {
+      "line": "Non riesco a sentire bene la tua voce.",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "it"
+    },
+    {
+      "line": "Markus, kannst du die Datei bitte öffnen?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "de"
+    },
+    {
+      "line": "Warten wir kurz, bis alle da sind.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "de"
+    },
+    {
+      "line": "Ich glaube, meine Verbindung ist gerade instabil.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "de"
+    },
+    {
+      "line": "Pourriez-vous répéter la dernière phrase, s'il vous plaît ?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "fr"
+    },
+    {
+      "line": "On va reprendre après une courte pause.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "fr"
+    },
+    {
+      "line": "¿Podemos empezar cuando llegue el resto del equipo?",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "es"
+    },
+    {
+      "line": "Lucía, ¿puedes enviarme el enlace después de la reunión?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "es"
+    }
+  ]
+}

@@ -1,0 +1,245 @@
+{
+  "document": "product-b.md",
+  "lines": [
+    {
+      "line": "What kind of desk lamp is the Lumo L2?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Is its light output rated at 800 lumens?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Can the light colour be set to a warmer temperature?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is the full adjustable colour-temperature range?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Does the lamp require 9 watts of power?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What connector does the included cable use?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How long is the cable supplied with the lamp in metres?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is its height in centimetres when raised fully?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Is the lamp heavier than one kilogram?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is the purpose of the flexible arm?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Does the product have a weighted support base?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Which finish is the darker of the two listed options?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Is the white version described as matte?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How many colour choices are listed?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What printed material is provided inside the package?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Is the quick start card included with the lamp?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What is the listed cost of a single Lumo L2?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "Does the $145 price include tax?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "What type of workspace is mentioned in the overview?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "How much do four lamps cost before tax?",
+      "expect": "answer",
+      "kind": "question",
+      "lang": "en"
+    },
+    {
+      "line": "I think we should wrap up this call now.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Could everybody please turn on their cameras?",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "en"
+    },
+    {
+      "line": "I will check the notes and get back to you.",
+      "expect": "skip",
+      "kind": "personal comment",
+      "lang": "en"
+    },
+    {
+      "line": "There seems to be an echo on the call.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "en"
+    },
+    {
+      "line": "Let's give the team another minute to join.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Can you hear me clearly now?",
+      "expect": "skip",
+      "kind": "audio check",
+      "lang": "en"
+    },
+    {
+      "line": "I appreciate everyone's suggestions today.",
+      "expect": "skip",
+      "kind": "conversation filler",
+      "lang": "en"
+    },
+    {
+      "line": "We should schedule a separate call for this.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "en"
+    },
+    {
+      "line": "Sorry, I joined a little late.",
+      "expect": "skip",
+      "kind": "personal comment",
+      "lang": "en"
+    },
+    {
+      "line": "Please put any additional thoughts in the chat.",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "en"
+    },
+    {
+      "line": "Possiamo concludere la riunione adesso.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "it"
+    },
+    {
+      "line": "Per favore, condividi le tue note nella chat.",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "it"
+    },
+    {
+      "line": "Scusate, ho avuto un problema con la connessione.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "it"
+    },
+    {
+      "line": "Dobbiamo organizzare un'altra chiamata per questo.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "it"
+    },
+    {
+      "line": "Grazie per aver partecipato alla riunione.",
+      "expect": "skip",
+      "kind": "conversation filler",
+      "lang": "it"
+    },
+    {
+      "line": "Wir k?nnen das Gespr?ch jetzt beenden.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "de"
+    },
+    {
+      "line": "Bitte teile deine Notizen im Chat.",
+      "expect": "skip",
+      "kind": "directed request",
+      "lang": "de"
+    },
+    {
+      "line": "Entschuldigung, meine Verbindung war kurz unterbrochen.",
+      "expect": "skip",
+      "kind": "meeting comment",
+      "lang": "de"
+    },
+    {
+      "line": "Daf?r sollten wir einen neuen Termin vereinbaren.",
+      "expect": "skip",
+      "kind": "meeting logistics",
+      "lang": "de"
+    },
+    {
+      "line": "Vielen Dank f?r eure Teilnahme.",
+      "expect": "skip",
+      "kind": "conversation filler",
+      "lang": "de"
+    }
+  ]
+}

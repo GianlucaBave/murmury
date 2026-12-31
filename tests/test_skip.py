@@ -630,3 +630,169 @@ def test_first_batch_has_expected_counts_and_no_existing_duplicates():
             assert item.get("before", "").strip()
 
     assert len(batch[1]) == 40
+
+
+def test_second_batch_has_expected_counts_and_no_existing_duplicates():
+    import json
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_path = fixtures / "skip-lines-batch-2.json"
+    batch = s.load(batch_path)
+
+    raw = json.loads(batch_path.read_text(encoding="utf-8"))
+    entries = raw["lines"]
+
+    assert len(entries) == 40
+    assert Counter(item["expect"] for item in entries) == {
+        s.ANSWER: 20,
+        s.SKIP: 20,
+    }
+
+    texts = [item["line"].strip() for item in entries]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+        "skip-lines-batch-1.json",
+    ):
+        data = json.loads((fixtures / name).read_text(encoding="utf-8"))
+        existing.update(item["line"].strip() for item in data["lines"])
+
+    assert not (set(texts) & existing)
+
+    for item in entries:
+        if item["kind"] == "follow-up":
+            assert item.get("before", "").strip()
+
+    assert len(batch[1]) == 40
+
+def test_third_batch_has_expected_counts_and_no_existing_duplicates():
+    import json
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_path = fixtures / "skip-lines-batch-3.json"
+    batch = s.load(batch_path)
+    raw = json.loads(batch_path.read_text(encoding="utf-8"))
+    entries = raw["lines"]
+
+    assert len(entries) == 40
+    assert Counter(item["expect"] for item in entries) == {
+        s.ANSWER: 20,
+        s.SKIP: 20,
+    }
+    assert Counter(item["lang"] for item in entries) == {
+        "en": 30,
+        "it": 5,
+        "de": 5,
+    }
+
+    texts = [item["line"].strip().casefold() for item in entries]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+    assert all(item.get("lang") for item in entries)
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+        "skip-lines-batch-1.json",
+        "skip-lines-batch-2.json",
+    ):
+        data = json.loads((fixtures / name).read_text(encoding="utf-8"))
+        existing.update(item["line"].strip().casefold() for item in data["lines"])
+
+    assert not (set(texts) & existing)
+
+    for item in entries:
+        if item["kind"] == "follow-up":
+            assert item.get("before", "").strip()
+
+    assert len(batch[1]) == 40
+
+def test_fourth_batch_has_expected_counts_and_no_existing_duplicates():
+    import json
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_path = fixtures / "skip-lines-batch-4.json"
+    batch = s.load(batch_path)
+    entries = json.loads(batch_path.read_text(encoding="utf-8"))["lines"]
+
+    assert len(entries) == 40
+    assert Counter(item["expect"] for item in entries) == {
+        s.ANSWER: 20,
+        s.SKIP: 20,
+    }
+    assert Counter(item["lang"] for item in entries) == {
+        "en": 30,
+        "it": 5,
+        "de": 5,
+    }
+
+    texts = [item["line"].strip().casefold() for item in entries]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+    assert all(item.get("lang") for item in entries)
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+        "skip-lines-batch-1.json",
+        "skip-lines-batch-2.json",
+        "skip-lines-batch-3.json",
+    ):
+        data = json.loads((fixtures / name).read_text(encoding="utf-8"))
+        existing.update(item["line"].strip().casefold() for item in data["lines"])
+
+    assert not (set(texts) & existing)
+    assert len(batch[1]) == 40
+
+def test_fifth_batch_has_expected_counts_and_no_existing_duplicates():
+    import json
+    from collections import Counter
+
+    fixtures = s.FIXTURES
+    batch_path = fixtures / "skip-lines-batch-5.json"
+    batch = s.load(batch_path)
+    entries = json.loads(batch_path.read_text(encoding="utf-8"))["lines"]
+
+    assert len(entries) == 40
+    assert Counter(item["expect"] for item in entries) == {
+        s.ANSWER: 20,
+        s.SKIP: 20,
+    }
+    assert Counter(item["lang"] for item in entries) == {
+        "en": 30,
+        "it": 5,
+        "de": 5,
+    }
+
+    texts = [item["line"].strip().casefold() for item in entries]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+    assert all(item.get("lang") for item in entries)
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+        "skip-lines-batch-1.json",
+        "skip-lines-batch-2.json",
+        "skip-lines-batch-3.json",
+        "skip-lines-batch-4.json",
+    ):
+        data = json.loads((fixtures / name).read_text(encoding="utf-8"))
+        existing.update(item["line"].strip().casefold() for item in data["lines"])
+
+    assert not (set(texts) & existing)
+    assert len(batch[1]) == 40
