@@ -559,3 +559,84 @@ def test_a_time_in_the_json_is_null_when_no_line_was_skipped_or_answered():
     entry = s.as_json("m", [result("How much?", s.ANSWER, True, 0.4), result("What colours?", s.ANSWER, True, 1.0)])
     assert entry["time_to_skip"] is None
     assert entry["time_to_first_word"] == pytest.approx({"median": 0.7, "slowest": 1.0, "lines": 2})
+
+
+def test_the_cli_uses_a_custom_lines_file(monkeypatch, tmp_path):
+    document = (s.FIXTURES / "product-a.md").resolve()
+    dataset = tmp_path / "custom-lines.json"
+    dataset.write_text(
+        json.dumps({
+            "document": str(document),
+            "lines": [{
+                "line": "Could you tell me the price?",
+                "expect": s.ANSWER,
+                "kind": "question",
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+    status, data = run_json(
+        monkeypatch, tmp_path, {"a": mute}, "--lines", str(dataset)
+    )
+
+    assert status == 0
+    lines = data["models"][0]["lines"]
+    assert len(lines) == 1
+    assert lines[0]["line"]["text"] == "Could you tell me the price?"
+    assert lines[0]["line"]["expect"] == s.ANSWER
+
+
+def test_the_cli_rejects_lines_with_hard(monkeypatch):
+    with pytest.raises(SystemExit) as error:
+        s.main(["--model", "a", "--lines", "custom.json", "--hard"])
+    assert error.value.code == 2
+
+
+def test_combined_200_line_fixture_has_expected_counts_and_no_existing_duplicates():
+    from collections import Counter
+    import re
+
+    fixtures = s.FIXTURES
+    document, lines = s.load(fixtures / "skip-lines-200.json")
+
+    assert document == fixtures / "product-a.md"
+    assert len(lines) == 200
+
+    assert Counter(line.expect for line in lines) == {
+        s.ANSWER: 100,
+        s.SKIP: 100,
+    }
+
+    assert Counter(line.lang for line in lines) == {
+        "en": 120,
+        "it": 38,
+        "de": 38,
+        "fr": 2,
+        "es": 2,
+    }
+
+    texts = [line.text.strip().casefold() for line in lines]
+    assert all(texts)
+    assert len(texts) == len(set(texts))
+    assert all(line.lang for line in lines)
+
+    existing = set()
+    for name in (
+        "skip-lines.json",
+        "skip-lines-heldout.json",
+        "skip-lines-hard.json",
+    ):
+        existing_lines = s.load(fixtures / name)[1]
+        existing.update(line.text.strip().casefold() for line in existing_lines)
+
+    assert not (set(texts) & existing)
+
+    follow_ups = [line for line in lines if line.kind == "follow-up"]
+    assert len(follow_ups) >= 20
+    assert all(line.before.strip() for line in follow_ups)
+
+    assert not [
+        line.text for line in lines
+        if re.search(r"[^\W\d_]\?[^\W\d_]", line.text, re.UNICODE)
+    ]
