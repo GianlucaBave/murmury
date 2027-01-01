@@ -77,6 +77,14 @@ def source_index(reference: str, paths: list[Path]) -> int | None:
     return None
 
 
+def one_per_file(paths: list[Path], sources: list[material.Source]) -> list[material.Source]:
+    """Each file's own text, in the order of `paths`. A saved email adds its attachments as more sources after it, so
+    the two lists don't match by position; load() keeps the files' order and names each file's text after the file."""
+    rest = iter(sources)
+    return [next((source for source in rest if source.name == path.name), material.Source(path.name, "", ""))
+            for path in paths]
+
+
 def parse_source_link(link: str) -> tuple[int, str, str] | None:
     """The file index, the tag text and the fact line in a source link, or None if the link is not one of ours.
     The tag and the line are only text to look for; the file is always chosen by the index."""
@@ -512,7 +520,7 @@ class Window(QWidget):
 
     def set_loaded(self, sources: list[material.Source]) -> None:
         """The documents as material.py loaded them, in the order of source_paths: the viewer shows text files from them."""
-        self.loaded = list(sources)
+        self.loaded = one_per_file(self.source_paths, sources)
 
     def dismiss_notice_session(self) -> None:
         self._notice_session_closed = True
@@ -1040,10 +1048,11 @@ class AddedMaterial:
                 raise ValueError(f"Murmury reads {', '.join(sorted(SUFFIXES))}, not {file.suffix or 'this file'}")
             if file.stat().st_size > self.MAX_FILE:
                 raise ValueError("the document is larger than 50 MB")
-            [source] = material.load([file])
+            source, *attachments = material.load([file])  # an email's attachments come after it
             if not source.text.strip():
                 raise ValueError(f"could not read {file.name}: {source.warning or 'no text found'}")
-            text, title = source.text, title or file.name
+            text = "\n\n".join([source.text, *(f"{a.name}\n{a.text}" for a in attachments if a.text.strip())])
+            title = title or file.name
         text = (text or "").strip()
         title = title or "Notes"
         with self.lock:

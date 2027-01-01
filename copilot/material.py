@@ -7,12 +7,16 @@ cell as `B4=1,200`. Word and OpenDocument text (.odt) blocks and PowerPoint slid
 document order, and presentation notes stay with their slide. Call transcripts (.vtt, .srt) keep
 their timestamps and speakers. Saved web pages (.html, .htm) become plain text: the page title
 first, then headings, paragraphs, list items and table rows on their own lines, without scripts,
-styles, inline SVG or the site's navigation, header and footer.
+styles, inline SVG or the site's navigation, header and footer. A saved email (.eml) keeps its
+header block and plain body, lists its attachments, and a readable attachment becomes its own source.
 """
 
 from __future__ import annotations
 
 import csv
+import email
+import email.policy
+import mimetypes
 from datetime import datetime, timezone
 import html
 import posixpath
@@ -28,7 +32,7 @@ from zipfile import ZipFile
 @dataclass(frozen=True)
 class Source:
     name: str
-    kind: str  # "pdf", "xlsx", "ods", "csv", "docx", "pptx", "odt", "rtf", "transcript", "html", "text"
+    kind: str  # "pdf", "xlsx", "ods", "csv", "docx", "pptx", "odt", "rtf", "transcript", "html", "icalendar", "email", "text"
     text: str
     warning: str | None = None
 
@@ -1316,7 +1320,7 @@ def _ics(path: Path) -> str:
 
 
 SUFFIXES = {".pdf", ".xlsx", ".xlsm", ".ods", ".docx", ".pptx", ".odt", ".rtf", ".html", ".htm", ".txt", ".md",
-            ".csv", ".tsv", ".vtt", ".srt", ".ics"}
+            ".csv", ".tsv", ".vtt", ".srt", ".ics", ".eml"}
 FOLDER_FILES = 200  # per folder: a call needs a client's folder, not a whole drive
 
 
@@ -1348,6 +1352,113 @@ def expand(paths: list[str]) -> list[str]:
                 out.append(str(item))
     return out
 
+# A reply chain quotes every older message; past this many quoted lines the history is cut.
+_EML_MAX_QUOTED_LINES = 40
+
+# The line a mail program puts above the quoted history, in the languages companies here
+# write in. A marker that is not recognised keeps its text: guessing would cut real content.
+_EML_QUOTE_MARKERS = (
+    re.compile(r"^On .+ wrote:\s*$"),
+    re.compile(r"^Il giorno .+ ha scritto:\s*$"),
+    re.compile(r"^Am .+ schrieb .+:\s*$"),
+)
+
+
+def _cut_quoted_history(body: str) -> str:
+    """Keep the newest message first; cut a long quoted history and say so."""
+    lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for index, line in enumerate(lines):
+        if any(marker.match(line.strip()) for marker in _EML_QUOTE_MARKERS):
+            quoted = lines[index + 1 :]
+            if len(quoted) > _EML_MAX_QUOTED_LINES:
+                kept = lines[: index + 1] + quoted[:_EML_MAX_QUOTED_LINES]
+                return "\n".join(line.rstrip() for line in kept).strip() + "\n[quoted history cut]"
+            break
+    kept = []
+    quoted_count = 0
+    cut = False
+    for line in lines:
+        if line.lstrip().startswith(">"):
+            quoted_count += 1
+            if quoted_count > _EML_MAX_QUOTED_LINES:
+                cut = True
+                continue
+        kept.append(line.rstrip())
+    text = "\n".join(kept).strip()
+    if cut:
+        text += "\n[quoted history cut]"
+    return text
+
+
+def _size(count: int) -> str:
+    if count < 1024:
+        return f"{count} bytes"
+    if count < 1024 * 1024:
+        return f"{count / 1024:.1f} KB"
+    return f"{count / (1024 * 1024):.1f} MB"
+
+
+def _attachment_source(subject: str, filename: str, mime_type: str, payload: bytes) -> Source | None:
+    """A readable attachment as its own source, through load_bytes so the MIME mapping
+    and temp-folder cleanup stay in one place. Anything else is only listed."""
+    if suffix_for_mime(mime_type) is None:
+        guessed, _ = mimetypes.guess_type(filename)
+        if guessed is None or suffix_for_mime(guessed) is None:
+            return None
+        mime_type = guessed
+    suffix = suffix_for_mime(mime_type)
+    kind = {"xlsm": "xlsx", "tsv": "csv", "ics": "icalendar"}.get(suffix[1:], suffix[1:])
+    text, warning = load_bytes(payload, mime_type, filename)
+    if not text.strip() and warning is None:
+        warning = "no text found"
+    return Source(f"{subject}: {filename}", kind, text, warning)
+
+
+def _eml(path: Path) -> list[Source]:
+    """A saved email (.eml): header block and plain body, attachments listed, readable ones
+    returned as their own sources named after the subject and the attachment."""
+    message = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
+    headers = []
+    for name in ("From", "To", "Cc", "Date", "Subject"):
+        if message[name] is not None:
+            headers.append(f"{name}: {message[name]}")
+    if not headers:
+        # The email parser accepts any bytes as a body; a real message has headers.
+        raise ValueError("not an email message")
+    subject = str(message["Subject"]).strip() if message["Subject"] is not None else path.stem
+
+    body_part = message.get_body(preferencelist=("plain", "html"))
+    body = ""
+    if body_part is not None:
+        content = body_part.get_content()
+        if isinstance(content, str):
+            if body_part.get_content_type() == "text/html":
+                # The saved-page loader, on the string: no remote image or link is fetched.
+                parser = _HTMLText()
+                parser.feed(content)
+                body = parser.text()
+            else:
+                body = content
+    body = _cut_quoted_history(body)
+
+    attachments = []
+    sources = []
+    for part in message.iter_attachments():
+        filename = part.get_filename() or "attachment"
+        payload = part.get_payload(decode=True) or b""
+        attachments.append(f"- {filename} ({_size(len(payload))})")
+        if source := _attachment_source(subject, filename, part.get_content_type(), payload):
+            sources.append(source)
+
+    blocks = ["\n".join(headers)]
+    if body:
+        blocks.append(body)
+    if attachments:
+        blocks.append("[attachments]\n" + "\n".join(attachments))
+    text = "\n\n".join(blocks)
+    warning = None if text.strip() else "no text found"
+    return [Source(path.name, "email", text, warning), *sources]
+
 
 def load(paths: list[Path]) -> list[Source]:
     sources = []
@@ -1375,8 +1486,16 @@ def load(paths: list[Path]) -> list[Source]:
             kind = "transcript"
         elif suffix in (".html", ".htm"):
             kind = "html"
+        elif suffix == ".eml":
+            kind = "email"
         else:
             kind = "text"
+        if kind == "email":
+            try:
+                sources.extend(_eml(path))
+            except Exception:
+                sources.append(Source(path.name, kind, "", "could not read EML"))
+            continue
         try:
             if kind == "pdf":
                 text, warning = _pdf(path)

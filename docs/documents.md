@@ -23,6 +23,11 @@ use nothing else.
 | Rich text | `.rtf` | The text |
 | Web page | `.html`, `.htm` | The page title, then headings, paragraphs, lists and table rows in order; scripts, styles, icons (inline SVG), menus and the site's header and footer are left out |
 | Markdown and text | `.md`, `.txt` | The text, with headings for citations |
+| OpenDocument spreadsheet | `.ods` | Each visible sheet, with cells represented by references like `B4=1,200`; hidden sheets are skipped |
+| WebVTT transcript | `.vtt` | Transcript text with timestamps and speakers retained |
+| SubRip transcript | `.srt` | Transcript text with timestamps and speakers retained |
+| Saved email | `.eml` | From, To, Cc, date and subject, then the message; a long quoted history is cut. Attachments are listed, and the ones Murmury can read become documents of their own |
+| iCalendar | `.ics` | Calendar events with title, start and end times, cancellation status, organizer, attendees and their participation status, location, meeting link, description and recurrence |
 
 A file Murmury cannot read is named on the setup screen with the reason. A file with no readable text, such as
 a scanned PDF without a text layer, gets a warning.
