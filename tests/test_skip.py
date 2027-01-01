@@ -633,10 +633,10 @@ def test_combined_200_line_fixture_has_expected_counts_and_no_existing_duplicate
     assert not (set(texts) & existing)
 
     follow_ups = [line for line in lines if line.kind == "follow-up"]
-    assert follow_ups
+    assert len(follow_ups) >= 20
     assert all(line.before.strip() for line in follow_ups)
 
     assert not [
         line.text for line in lines
-        if re.search(r"[A-Za-z]\?[A-Za-z]", line.text)
+        if re.search(r"[^\W\d_]\?[^\W\d_]", line.text, re.UNICODE)
     ]
