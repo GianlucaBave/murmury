@@ -609,9 +609,9 @@ def test_combined_200_line_fixture_has_expected_counts_and_no_existing_duplicate
     }
 
     assert Counter(line.lang for line in lines) == {
-        "en": 136,
-        "it": 30,
-        "de": 30,
+        "en": 120,
+        "it": 38,
+        "de": 38,
         "fr": 2,
         "es": 2,
     }

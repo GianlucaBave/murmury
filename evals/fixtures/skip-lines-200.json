@@ -8,14 +8,16 @@
       "lang": "it"
     },
     {
-      "line": "What's the difference between the warmest and coolest colour settings?",
+      "line": "Qual è la differenza tra la temperatura colore minima e quella massima?",
       "expect": "answer",
-      "kind": "question"
+      "kind": "question",
+      "lang": "it"
     },
     {
-      "line": "Can I angle the light by moving the arm?",
+      "line": "Posso orientare la luce spostando il braccio?",
       "expect": "answer",
-      "kind": "question"
+      "kind": "question",
+      "lang": "it"
     },
     {
       "line": "Indicami l'altezza e il peso della lampada.",
@@ -24,9 +26,10 @@
       "lang": "it"
     },
     {
-      "line": "Work out the cost for five lamps before tax.",
+      "line": "Calcola il costo di cinque lampade, tasse escluse.",
       "expect": "answer",
-      "kind": "request"
+      "kind": "request",
+      "lang": "it"
     },
     {
       "line": "La confezione include una scheda di avvio rapido?",
@@ -53,7 +56,7 @@
       "before": "One lamp costs $120 before tax."
     },
     {
-      "line": "Dimmi la luminosit? e la potenza della lampada.",
+      "line": "Dimmi la luminosità e la potenza della lampada.",
       "expect": "answer",
       "kind": "request",
       "lang": "it"
@@ -95,9 +98,10 @@
       "before": "The lamp can be raised until its arm is fully extended."
     },
     {
-      "line": "How much would one lamp cost before tax?",
+      "line": "Wie viel kostet eine Lampe ohne Steuern?",
       "expect": "answer",
-      "kind": "question"
+      "kind": "question",
+      "lang": "de"
     },
     {
       "line": "Indicami i due colori disponibili.",
@@ -106,14 +110,16 @@
       "lang": "it"
     },
     {
-      "line": "Could you tell me whether the lamp is dimmable?",
+      "line": "Kannst du mir sagen, ob die Lampe dimmbar ist?",
       "expect": "answer",
-      "kind": "indirect questions"
+      "kind": "indirect questions",
+      "lang": "de"
     },
     {
-      "line": "Does the lamp include a wall adapter?",
+      "line": "Nenne mir, ob ein Netzteil im Lieferumfang enthalten ist.",
       "expect": "answer",
-      "kind": "not in document"
+      "kind": "not in document",
+      "lang": "de"
     },
     {
       "line": "Ravi, could you check whether the meeting link still works?",
@@ -220,16 +226,16 @@
       "kind": "about the speaker"
     },
     {
-      "line": "Il Lumo L2 ? una lampada LED?",
+      "line": "Il Lumo L2 è una lampada LED?",
       "expect": "answer",
       "kind": "question",
       "lang": "it"
     },
     {
-      "line": "What sort of base does the lamp have?",
+      "line": "Che tipo di base ha la lampada?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
       "line": "And how many lumens does it produce?",
@@ -239,7 +245,7 @@
       "before": "The Lumo L2 is an LED desk lamp."
     },
     {
-      "line": "Qual ? la temperatura colore minima?",
+      "line": "Qual è la temperatura colore minima?",
       "expect": "answer",
       "kind": "question",
       "lang": "it"
@@ -266,16 +272,16 @@
       "before": "The package includes a USB-C cable."
     },
     {
-      "line": "La lampada ? adatta a una scrivania da studio?",
+      "line": "La lampada è adatta a una scrivania da studio?",
       "expect": "answer",
       "kind": "question",
       "lang": "it"
     },
     {
-      "line": "Is the lamp's arm flexible?",
+      "line": "Descrivimi la flessibilità del braccio della lampada.",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
       "line": "Wie viel wiegt die Lampe?",
@@ -284,16 +290,16 @@
       "lang": "de"
     },
     {
-      "line": "How tall is the lamp when its arm is fully raised?",
+      "line": "Wie hoch ist die Lampe bei vollständig angehobenem Arm?",
       "expect": "answer",
       "kind": "request",
-      "lang": "en"
+      "lang": "de"
     },
     {
-      "line": "Can I adjust the lamp's colour temperature?",
+      "line": "Kann ich die Farbtemperatur der Lampe einstellen?",
       "expect": "answer",
       "kind": "request",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Nenne mir den Lieferumfang außer der Lampe.",
@@ -302,16 +308,16 @@
       "lang": "de"
     },
     {
-      "line": "Which colours can I choose from?",
+      "line": "Quali colori sono disponibili per questa lampada?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
-      "line": "Does the Lumo L2 have a weighted base?",
+      "line": "Hat die Lumo L2 einen beschwerten Sockel?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Berechne den Preis für sechs Lampen ohne Steuern.",
@@ -320,28 +326,28 @@
       "lang": "de"
     },
     {
-      "line": "What's the price for eight lamps before tax?",
+      "line": "Berechne den Preis für acht Lampen ohne Steuern.",
       "expect": "answer",
       "kind": "request",
-      "lang": "en"
+      "lang": "de"
     },
     {
-      "line": "Can it be used outdoors in the rain?",
+      "line": "È possibile utilizzare la lampada all'aperto quando piove?",
       "expect": "answer",
       "kind": "not in document",
-      "lang": "en"
+      "lang": "it"
     },
     {
-      "line": "How many years is the warranty?",
+      "line": "Quanti anni dura la garanzia?",
       "expect": "answer",
       "kind": "not in document",
-      "lang": "en"
+      "lang": "it"
     },
     {
-      "line": "Does the lamp have a built-in rechargeable battery?",
+      "line": "Verfügt die Lampe über einen eingebauten Akku?",
       "expect": "answer",
       "kind": "not in document",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Priya, could you share the meeting notes with us?",
