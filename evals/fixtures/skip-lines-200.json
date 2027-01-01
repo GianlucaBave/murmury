@@ -2,9 +2,10 @@
   "document": "product-a.md",
   "lines": [
     {
-      "line": "Give me the total for three lamps, excluding tax.",
+      "line": "Calcola il costo totale di tre lampade, tasse escluse.",
       "expect": "answer",
-      "kind": "request"
+      "kind": "request",
+      "lang": "it"
     },
     {
       "line": "What's the difference between the warmest and coolest colour settings?",
@@ -17,9 +18,10 @@
       "kind": "question"
     },
     {
-      "line": "List its height and weight together.",
+      "line": "Indicami l'altezza e il peso della lampada.",
       "expect": "answer",
-      "kind": "request"
+      "kind": "request",
+      "lang": "it"
     },
     {
       "line": "Work out the cost for five lamps before tax.",
@@ -27,9 +29,10 @@
       "kind": "request"
     },
     {
-      "line": "Does the package contain a quick-start card?",
+      "line": "La confezione include una scheda di avvio rapido?",
       "expect": "answer",
-      "kind": "question"
+      "kind": "question",
+      "lang": "it"
     },
     {
       "line": "What type of connector does the lamp's cable use?",
@@ -50,9 +53,10 @@
       "before": "One lamp costs $120 before tax."
     },
     {
-      "line": "Give me its brightness and power rating together.",
+      "line": "Dimmi la luminosit? e la potenza della lampada.",
       "expect": "answer",
-      "kind": "request"
+      "kind": "request",
+      "lang": "it"
     },
     {
       "line": "Quanto costerebbero quattro lampade, escluse le tasse?",
@@ -96,9 +100,10 @@
       "kind": "question"
     },
     {
-      "line": "Tell me which two colours are available.",
+      "line": "Indicami i due colori disponibili.",
       "expect": "answer",
-      "kind": "request"
+      "kind": "request",
+      "lang": "it"
     },
     {
       "line": "Could you tell me whether the lamp is dimmable?",
@@ -215,10 +220,10 @@
       "kind": "about the speaker"
     },
     {
-      "line": "Is the Lumo L2 an LED lamp?",
+      "line": "Il Lumo L2 ? una lampada LED?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
       "line": "What sort of base does the lamp have?",
@@ -234,10 +239,10 @@
       "before": "The Lumo L2 is an LED desk lamp."
     },
     {
-      "line": "What's the minimum colour temperature in Kelvin?",
+      "line": "Qual ? la temperatura colore minima?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
       "line": "And what is the maximum Kelvin setting?",
@@ -261,10 +266,10 @@
       "before": "The package includes a USB-C cable."
     },
     {
-      "line": "Would this lamp work well on a study desk?",
+      "line": "La lampada ? adatta a una scrivania da studio?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "it"
     },
     {
       "line": "Is the lamp's arm flexible?",
@@ -273,10 +278,10 @@
       "lang": "en"
     },
     {
-      "line": "What is the weight of the lamp in kilograms?",
+      "line": "Wie viel wiegt die Lampe?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "How tall is the lamp when its arm is fully raised?",
@@ -291,10 +296,10 @@
       "lang": "en"
     },
     {
-      "line": "Is a quick start card included in the box?",
+      "line": "Nenne mir den Lieferumfang außer der Lampe.",
       "expect": "answer",
       "kind": "request",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Which colours can I choose from?",
@@ -309,10 +314,10 @@
       "lang": "en"
     },
     {
-      "line": "How much would six units cost before tax?",
+      "line": "Berechne den Preis für sechs Lampen ohne Steuern.",
       "expect": "answer",
       "kind": "request",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "What's the price for eight lamps before tax?",
@@ -546,10 +551,10 @@
       "before": "The lamp is available in matte white."
     },
     {
-      "line": "What is included in the package besides the lamp?",
+      "line": "Was ist außer der Lampe noch im Lieferumfang enthalten?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Is a quick start card supplied?",
@@ -558,10 +563,10 @@
       "lang": "en"
     },
     {
-      "line": "What is the price of one lamp before tax?",
+      "line": "Wie viel kostet eine Lampe vor Steuern?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Would the flexible arm help position the light?",
@@ -716,10 +721,10 @@
       "before": "The Lumo L2 has a weighted base."
     },
     {
-      "line": "What type of light source does the Lumo L2 use?",
+      "line": "Welche Art von Leuchtmittel verwendet die Lumo L2?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Can the lamp's arm be repositioned?",
@@ -801,10 +806,10 @@
       "lang": "en"
     },
     {
-      "line": "What is the listed price excluding sales tax?",
+      "line": "Wie hoch ist der angegebene Preis ohne Steuern?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Is tax already included in the stated price?",
@@ -825,10 +830,10 @@
       "lang": "en"
     },
     {
-      "line": "How much is the total for two lamps before tax?",
+      "line": "Was kosten zwei Lampen insgesamt vor Steuern?",
       "expect": "answer",
       "kind": "question",
-      "lang": "en"
+      "lang": "de"
     },
     {
       "line": "Could we take this discussion offline?",
