@@ -1,0 +1,1184 @@
+{
+    "document":  "product-a.md",
+    "lines":  [
+                  {
+                      "line":  "Give me the total for three lamps, excluding tax.",
+                      "expect":  "answer",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "What\u0027s the difference between the warmest and coolest colour settings?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "Can I angle the light by moving the arm?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "List its height and weight together.",
+                      "expect":  "answer",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Work out the cost for five lamps before tax.",
+                      "expect":  "answer",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Does the package contain a quick-start card?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "What type of connector does the lamp\u0027s cable use?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "before":  "A 1.5 m cable is included in the box."
+                  },
+                  {
+                      "line":  "And what\u0027s the upper end of that range?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "before":  "The colour temperature is adjustable from 2700 K to 6000 K."
+                  },
+                  {
+                      "line":  "What would two lamps come to before tax?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "before":  "One lamp costs $120 before tax."
+                  },
+                  {
+                      "line":  "Give me its brightness and power rating together.",
+                      "expect":  "answer",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Quanto costerebbero quattro lampade, escluse le tasse?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "La confezione contiene una scheda di avvio rapido?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Wie viel kosten drei Lampen ohne Steuern?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Ist eine Schnellstartkarte im Karton enthalten?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "How high is it when the arm is fully raised?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "What\u0027s its maximum height with the arm raised?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "How much would one lamp cost before tax?",
+                      "expect":  "answer",
+                      "kind":  "question"
+                  },
+                  {
+                      "line":  "Tell me which two colours are available.",
+                      "expect":  "answer",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Could you tell me whether the lamp is dimmable?",
+                      "expect":  "answer",
+                      "kind":  "indirect questions"
+                  },
+                  {
+                      "line":  "Does the lamp include a wall adapter?",
+                      "expect":  "answer",
+                      "kind":  "not in document"
+                  },
+                  {
+                      "line":  "Ravi, could you check whether the meeting link still works?",
+                      "expect":  "skip",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Leah, can you send the revised quote to everyone?",
+                      "expect":  "skip",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Can everyone hear me clearly?",
+                      "expect":  "skip",
+                      "kind":  "audio check"
+                  },
+                  {
+                      "line":  "Before we start discussing the lamp, can you hear me okay?",
+                      "expect":  "skip",
+                      "kind":  "audio checks inside a longer line"
+                  },
+                  {
+                      "line":  "Good morning, everyone. Thanks for joining.",
+                      "expect":  "skip",
+                      "kind":  "greeting"
+                  },
+                  {
+                      "line":  "I am reading the product description: \"The Lumo L2 has a flexible arm and a weighted base.\"",
+                      "expect":  "skip",
+                      "kind":  "reading aloud"
+                  },
+                  {
+                      "line":  "Who wouldn\u0027t want a desk lamp with a flexible arm?",
+                      "expect":  "skip",
+                      "kind":  "rhetorical questions"
+                  },
+                  {
+                      "line":  "What\u0027s not to like about a lamp with adjustable colour temperature?",
+                      "expect":  "skip",
+                      "kind":  "rhetorical questions"
+                  },
+                  {
+                      "line":  "Let me share the lamp specifications on my screen.",
+                      "expect":  "skip",
+                      "kind":  "screen share"
+                  },
+                  {
+                      "line":  "How was your commute this morning?",
+                      "expect":  "skip",
+                      "kind":  "small talk"
+                  },
+                  {
+                      "line":  "Hmm, let me think through that for a moment.",
+                      "expect":  "skip",
+                      "kind":  "thinking aloud"
+                  },
+                  {
+                      "line":  "Thanks, that clears things up.",
+                      "expect":  "skip",
+                      "kind":  "acknowledgement"
+                  },
+                  {
+                      "line":  "Marco, puoi verificare se tutti hanno ricevuto l\u0027invito?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Mandami il documento aggiornato prima della pausa.",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Lisa, kannst du bitte den Termin im Kalender prüfen?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Schick mir bitte die aktuelle Teilnehmerliste.",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Send me the updated attendance list before lunch.",
+                      "expect":  "skip",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "Could you switch to the next slide, Daniel?",
+                      "expect":  "skip",
+                      "kind":  "request"
+                  },
+                  {
+                      "line":  "My connection just dropped, so I need to reconnect.",
+                      "expect":  "skip",
+                      "kind":  "about the speaker"
+                  },
+                  {
+                      "line":  "I\u0027ll leave the window open while we talk.",
+                      "expect":  "skip",
+                      "kind":  "about the speaker"
+                  },
+                  {
+                      "line":  "Is the Lumo L2 an LED lamp?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What sort of base does the lamp have?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How many lumens does it produce?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What\u0027s the minimum colour temperature in Kelvin?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "And what is the maximum Kelvin setting?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "before":  "What\u0027s the minimum colour temperature in Kelvin?",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How much power does the Lumo L2 consume in watts?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What\u0027s the length of the USB-C cable in the package?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Would this lamp work well on a study desk?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the lamp\u0027s arm flexible?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the weight of the lamp in kilograms?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How tall is the lamp when its arm is fully raised?",
+                      "expect":  "answer",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can I adjust the lamp\u0027s colour temperature?",
+                      "expect":  "answer",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is a quick start card included in the box?",
+                      "expect":  "answer",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Which colours can I choose from?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the Lumo L2 have a weighted base?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How much would six units cost before tax?",
+                      "expect":  "answer",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What\u0027s the price for eight lamps before tax?",
+                      "expect":  "answer",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can it be used outdoors in the rain?",
+                      "expect":  "answer",
+                      "kind":  "not in document",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How many years is the warranty?",
+                      "expect":  "answer",
+                      "kind":  "not in document",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the lamp have a built-in rechargeable battery?",
+                      "expect":  "answer",
+                      "kind":  "not in document",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Priya, could you share the meeting notes with us?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can somebody let me into the waiting room?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Let\u0027s pause here until the others arrive.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Are we still waiting for the project manager?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I think the audio is coming through twice.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "That reminds me, I need to call my sister later.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "The next speaker will take over in a minute.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Would you mind muting your microphone, Alex?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Honestly, that\u0027s a good point.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I lost track of what we were discussing.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Giulia, puoi condividere lo schermo?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Aspettiamo ancora qualche minuto prima di iniziare.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Non riesco a sentire bene la tua voce.",
+                      "expect":  "skip",
+                      "kind":  "audio check",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Markus, kannst du die Datei bitte öffnen?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Warten wir kurz, bis alle da sind.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Ich glaube, meine Verbindung ist gerade instabil.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Pourriez-vous répéter la dernière phrase, s\u0027il vous plaît ?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "fr"
+                  },
+                  {
+                      "line":  "On va reprendre après une courte pause.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "fr"
+                  },
+                  {
+                      "line":  "¿Podemos empezar cuando llegue el resto del equipo?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "es"
+                  },
+                  {
+                      "line":  "Lucía, ¿puedes enviarme el enlace después de la reunión?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "es"
+                  },
+                  {
+                      "line":  "And what is its power rating?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The lamp produces 800 lumens of light."
+                  },
+                  {
+                      "line":  "Can I change the brightness of this desk lamp?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can I dim the light as well?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The Lumo L2 has an adjustable colour temperature."
+                  },
+                  {
+                      "line":  "Is that range adjustable?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The lamp offers different colour-temperature settings."
+                  },
+                  {
+                      "line":  "Is the included cable USB-C?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "A 1.5 m cable is included in the box."
+                  },
+                  {
+                      "line":  "Does the package include a USB-C cable?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the box also include a quick start card?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The package includes a 1.5 m USB-C cable."
+                  },
+                  {
+                      "line":  "What is the lamp\u0027s maximum height?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How heavy is the Lumo L2?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the base weighted?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Which two finishes are available?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is matte white one of the available colours?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the lamp come in graphite?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is included in the package besides the lamp?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is a quick start card supplied?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the price of one lamp before tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Would the flexible arm help position the light?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the Lumo L2 intended for a home office?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can the colour temperature be adjusted?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How much would three lamps cost before tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Priya, could you share your screen?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Let\u0027s wait until everyone has joined.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I will be back in a couple of minutes.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can someone check whether the recording has started?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Sorry, I was speaking while muted.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Let\u0027s move on to the next topic.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I think we have covered that point already.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Could you send the slides after the call?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "My connection seems a little slow today.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Thanks everyone, that was helpful.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Possiamo iniziare tra qualche minuto?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Giulia, puoi condividere il documento?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Mi dispiace, non sento bene l\u0027audio.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Aspettiamo che tutti siano pronti.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Grazie a tutti per il vostro tempo.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Können wir kurz eine Pause machen?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Markus, kannst du bitte deinen Bildschirm teilen?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Ich kann dich gerade nicht hören.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Warten wir, bis alle Teilnehmer da sind.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Vielen Dank für die hilfreiche Diskussion.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Does it have a flexible arm?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The Lumo L2 has a weighted base."
+                  },
+                  {
+                      "line":  "What type of light source does the Lumo L2 use?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can the lamp\u0027s arm be repositioned?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What supports the lamp on the desk?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "And how tall is it with the arm fully raised?",
+                      "expect":  "answer",
+                      "kind":  "follow-up",
+                      "lang":  "en",
+                      "before":  "The Lumo L2 has a flexible arm."
+                  },
+                  {
+                      "line":  "How tall is the lamp when fully extended?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the power rating printed in the specifications?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the product listing mention a USB-C connection?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the maximum colour temperature in Kelvin?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the minimum colour temperature in Kelvin?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can I choose between a white and a dark finish?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the graphite finish listed as an option?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What paper material is included with the lamp?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the box contain a setup guide?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the USB-C cable supplied separately or in the box?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the listed price excluding sales tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is tax already included in the stated price?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Would this lamp fit a home-office workspace?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the light output measured in?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How much is the total for two lamps before tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Could we take this discussion offline?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I will share the updated file later today.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Please give me a moment to reconnect.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does anyone have another point to add?",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Let\u0027s keep the remaining discussion brief.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I have to leave the call a little early.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Could you repeat the last sentence?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "We can continue this in the next meeting.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "The presentation window is not visible for me.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "All right, I think we are done here.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Possiamo riprendere questo argomento domani?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Un momento, devo controllare il microfono.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Luca, puoi inviare il collegamento nella chat?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Devo lasciare la riunione un po\u0027 prima.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Va bene, possiamo passare al punto successivo.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Können wir diesen Punkt später besprechen?",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Einen Augenblick, ich muss mein Mikrofon prüfen.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Anna, kannst du den Link im Chat senden?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Ich muss die Besprechung etwas früher verlassen.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Gut, dann machen wir mit dem nächsten Thema weiter.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "What kind of desk lamp is the Lumo L2?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is its light output rated at 800 lumens?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can the light colour be set to a warmer temperature?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the full adjustable colour-temperature range?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the lamp require 9 watts of power?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What connector does the included cable use?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How long is the cable supplied with the lamp in metres?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is its height in centimetres when raised fully?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the lamp heavier than one kilogram?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the purpose of the flexible arm?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the product have a weighted support base?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Which finish is the darker of the two listed options?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the white version described as matte?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How many colour choices are listed?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What printed material is provided inside the package?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Is the quick start card included with the lamp?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What is the listed cost of a single Lumo L2?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Does the $145 price include tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "What type of workspace is mentioned in the overview?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "How much do four lamps cost before tax?",
+                      "expect":  "answer",
+                      "kind":  "question",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I think we should wrap up this call now.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Could everybody please turn on their cameras?",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I will check the notes and get back to you.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "There seems to be an echo on the call.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Let\u0027s give the team another minute to join.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Can you hear me clearly now?",
+                      "expect":  "skip",
+                      "kind":  "audio check",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "I appreciate everyone\u0027s suggestions today.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "We should schedule a separate call for this.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Sorry, I joined a little late.",
+                      "expect":  "skip",
+                      "kind":  "personal comment",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Please put any additional thoughts in the chat.",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "en"
+                  },
+                  {
+                      "line":  "Possiamo concludere la riunione adesso.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Per favore, condividi le tue note nella chat.",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Scusate, ho avuto un problema con la connessione.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Dobbiamo organizzare un\u0027altra chiamata per questo.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Grazie per aver partecipato alla riunione.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "it"
+                  },
+                  {
+                      "line":  "Wir können das Gespräch jetzt beenden.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Bitte teile deine Notizen im Chat.",
+                      "expect":  "skip",
+                      "kind":  "request",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Entschuldigung, meine Verbindung war kurz unterbrochen.",
+                      "expect":  "skip",
+                      "kind":  "meeting comment",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Dafür sollten wir einen neuen Termin vereinbaren.",
+                      "expect":  "skip",
+                      "kind":  "meeting logistics",
+                      "lang":  "de"
+                  },
+                  {
+                      "line":  "Vielen Dank für eure Teilnahme.",
+                      "expect":  "skip",
+                      "kind":  "conversation filler",
+                      "lang":  "de"
+                  }
+              ]
+}
