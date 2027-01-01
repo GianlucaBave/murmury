@@ -47,8 +47,8 @@ On a Mac you can check it yourself. See [Security and privacy](security.md#check
 
 ## While the call runs
 
-- **Your computer stays awake.** On a Mac, Murmury keeps the display and the system from sleeping until you
-  quit.
+- **Your computer stays awake.** On a Mac and on Windows, Murmury keeps the display and the system from
+  sleeping until you quit.
 - **If the audio stops**, Murmury reconnects it and says so in the status line.
 - **A reminder** asks you to let the others on the call know Murmury is transcribing. Choose
   **Don't show again** to hide it.
