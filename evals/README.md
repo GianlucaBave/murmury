@@ -1,6 +1,6 @@
 # Evals
 
-Seven evaluation scripts live in `evals/` (`precision_schema.py` is a schema-validation helper used by `evals/precision.py`). All seven run on macOS, Windows, and Linux — none require a Mac.
+Eight evaluation scripts live in `evals/` (`precision_schema.py` is a schema-validation helper used by `evals/precision.py`). All eight run on macOS, Windows, and Linux — none require a Mac.
 
 ## Which eval do I run?
 
@@ -9,6 +9,7 @@ Seven evaluation scripts live in `evals/` (`precision_schema.py` is a schema-val
 | **Answers and instructions** (rubric + rule checks on your own cases) | `run.py` | `uv run python -m evals.run evals/local/cases.json` |
 | **Answers and instructions** (fast document-grounding check, no grader) | `faithfulness.py` | `uv run python -m evals.faithfulness --provider ollama --model <model>` |
 | **Answers and instructions** (deterministic numbers, units, sources, conflicts, follow-ups) | `precision.py` | `uv run python -m evals.precision --provider ollama --model <model>` |
+| **Listening, cutting and joining lines, and cards in a lively call** (real meetings benchmark) | `real_calls.py` | `uv run python -m evals.real_calls` |
 | **The question gate** (`SKIP` vs answer, including English, Italian, and German lines) | `skip.py --hard` | `uv run python -m evals.skip --provider ollama --model <model> --hard` |
 | **The local question detector** (development vs held-out accuracy and speed) | `detect.py` | `uv run python -m evals.detect` |
 | **The local question detector** (5-fold cross-validation over all 80 lines) | `detect_cv.py` | `uv run python -m evals.detect_cv` |
@@ -98,11 +99,36 @@ Seven evaluation scripts live in `evals/` (`precision_schema.py` is a schema-val
   uv run python -m evals.precision --provider ollama --model gemma3:12b
   uv run python -m evals.precision --provider anthropic
   ```
-  *(Note: `evals/fixtures/precision/` is not yet checked into `main`; running without those fixtures exits `1`.)*
+  *(Note: `evals/fixtures/precision/` is not yet checked into `main` — the precision documents and questions arrive with #233; running without those fixtures exits `1`.)*
 - **Requirements:** Either a local model (`ollama`, `lm-studio`) or an API key (`anthropic` is the default provider). No grader model is used. Any OS.
 - **How to read the result:**
   - **Good:** Every scored check passes across all six kinds (`ALL CHECKS PASSED`, exit code `0`) with low median first-text and full-answer latency.
   - **Bad:** Any check fails (`SOME CHECKS FAILED`, exit code `1`) — e.g. invented numbers, missing page/sheet/cell citations, missed document conflicts, or failed `not_in_docs` detection.
+
+---
+
+## `real_calls.py` — Real meetings benchmark
+
+- **What it measures:** Runs two meetings from the [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) (CC BY 4.0) through the app's own cutting (`listen.LineCutter`), transcription (`stt.transcribe`), line-joining rule (`turns.Turns`), and — when `--model` is passed — answer path (`pipeline.respond`):
+  - `IS1009a`: 14 minutes, background noise.
+  - `ES2002a`: 21 minutes, recorded very quiet (speech around `-40 dBFS`).
+  Time is virtual (the audio is a file, so each step takes as long as it really took, and one answer runs at a time). Reports how many lines were heard, how many questions they became, the longest line (seconds), and the longest question (seconds of talk and characters). With `--model`, also reports cards shown, answers finished vs. thrown away because the question went on, and median/slowest wait for the first text. Does not cover live audio, partial transcripts made while someone is still speaking, or how many of the words said were heard.
+- **Command:**
+  ```bash
+  uv run python -m evals.real_calls --download
+  uv run python -m evals.real_calls
+  uv run python -m evals.real_calls --level normal --json heard.json
+  uv run python -m evals.real_calls --level normal --provider ollama --model gemma4:12b --doc brief.md --json results.json
+  uv run python -m evals.real_calls --reuse heard.json --provider ollama --model gemma4:12b --doc brief.md --json results.json
+  ```
+  - `--download` is the only step that uses the network; it fetches the missing recordings into `evals/local/ami` (git-ignored) — about 27 MB (`IS1009a`) and 41 MB (`ES2002a`).
+  - `--level normal` scales the speech to a normal call level (`-26 dBFS`) before cutting and transcribing (default is `recorded`).
+  - `--model` also runs the answer path and requires at least one `--doc`.
+  - `--reuse` reads the lines saved by an earlier `--json` run so you can re-measure answers without transcribing again.
+- **Requirements:** No API key and no model needed without `--model` (only needs the recordings downloaded once via `--download`). With `--model`, requires a local model (`ollama` by default, or `lm-studio`) or an API key, plus at least one `--doc`. Any OS.
+- **How to read the result (against the release bar in #245):**
+  - **Good:** No question longer than 30 seconds of talk, first text within 1.5 seconds, and (checked alongside the full #245 bar) at least 90% of speech heard at normal level / 80% on the quiet recording, no text from silence, at most 1 unneeded card per 10 minutes, and at least 80% of real questions answered.
+  - **Bad:** Lines collapsing into huge multi-minute questions (e.g. 100+ lines / several minutes in one turn, or a 9,000+ character prompt), very few lines heard on the quiet recording, many answers thrown away because the question kept growing, or median first-text wait well over 1.5 seconds. Exits `2` if a recording is missing (or missing from the `--reuse` file).
 
 ---
 
