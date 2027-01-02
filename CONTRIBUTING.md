@@ -180,6 +180,7 @@ download). The release build comes from the same script, run by the maintainer t
 | `copilot/answer.py` | Anthropic answers, answer style and formats |
 | `copilot/openai_copilot.py` | every OpenAI-format service |
 | `copilot/providers.py` | the AI services, keys, model lists |
+| `copilot/context_size.py` | whether the documents fit in a local model's context |
 | `copilot/setup.py`, `copilot/app.py` | setup window and floating answer window |
 | `evals/run.py` | answer-quality bench |
 | `evals/real_calls.py` | real meetings: lines, questions, cards and waiting time |

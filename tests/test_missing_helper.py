@@ -154,7 +154,7 @@ def test_app_start_emits_status_and_stops_when_helper_missing(tmp_path, monkeypa
     monkeypatch.setattr(
         app.providers,
         "provider",
-        lambda provider_id: SimpleNamespace(id="ollama", name="Ollama · local", key_required=False),
+        lambda provider_id: SimpleNamespace(id="ollama", name="Ollama · local", key_required=False, base_url=""),
     )
     monkeypatch.setattr(app.providers, "with_address", lambda provider, address: provider)
     monkeypatch.setattr(app.providers, "api_key", lambda provider_id: ("", None))

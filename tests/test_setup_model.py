@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from copilot import managed, providers, theme
+from copilot import context_size, managed, providers, theme
 from copilot.setup import SetupDialog, settings_store
 
 def wait(condition, ms: int = 3000) -> bool:
@@ -63,6 +63,7 @@ def dialog(application, monkeypatch, tmp_path):
     monkeypatch.setattr(providers, "list_models", list_models)
     monkeypatch.setattr(providers, "api_key", lambda provider_id: ("test-key", providers.CREDENTIAL_STORE)
                         if provider_id == "anthropic" else (None, ""))
+    monkeypatch.setattr(context_size, "context_in_use", lambda *args: None)
     made = SetupDialog()
     made.show()
     made.asked = asked

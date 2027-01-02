@@ -36,9 +36,22 @@ def _reasoning(provider_id: str, model: str) -> dict:
     return {}
 
 
+HISTORY_TURNS = 3  # earlier questions and answers sent again with each question
+
+
+def system_prompt(material: str, situation: str, style: Style) -> str:
+    """The system message: the answer instructions, the question gate, then the documents."""
+    return instructions(situation, style) + "\n" + GATE + "\n\n" + material
+
+
+def answer_limit(style: Style) -> int:
+    """The most tokens one answer may take."""
+    return 300 + 60 * style.lines
+
+
 class OpenAICopilot:
     gatekeeps = True
-    HISTORY_TURNS = 3
+    HISTORY_TURNS = HISTORY_TURNS
 
     def __init__(self, material: str, situation: str, provider: Provider, key: str, model: str,
                  style: Style | None = None):
@@ -48,7 +61,7 @@ class OpenAICopilot:
         self.client = OpenAI(api_key=key, base_url=provider.base_url, timeout=60 if provider.key_required else 600)
         self.style = style or Style()
         self.model = model
-        self.system = self.documents = instructions(situation, self.style) + "\n" + GATE + "\n\n" + material
+        self.system = self.documents = system_prompt(material, situation, self.style)
         self.history: list[tuple[str, str]] = []
         # optional fields, dropped one by one if the service refuses them
         self.optional = {"stream_options": {"include_usage": True}, **provider.options,
@@ -94,7 +107,7 @@ class OpenAICopilot:
         started, first, parts, usage = time.perf_counter(), None, [], Usage()
         earlier = "\n\n".join(f"Q: {q}\nA: {a}" for q, a in self.history[-self.HISTORY_TURNS:])
         content = (f"Earlier in this call:\n{earlier}\n\n" if earlier else "") + last_line(question, before, asked)
-        stream = self._call(content, 300 + 60 * self.style.lines)
+        stream = self._call(content, answer_limit(self.style))
         try:
             for chunk in stream:
                 if getattr(chunk, "usage", None):
