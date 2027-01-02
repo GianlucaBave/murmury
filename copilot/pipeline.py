@@ -10,6 +10,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -81,31 +82,55 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
             return
 
 
-_SKIP_ENDINGS = (".", "!", "\n", "\r")
+def _is_skip_boundary(char: str) -> bool:
+    """True for whitespace or any Unicode punctuation character following SKIP."""
+    return char.isspace() or unicodedata.category(char).startswith("P")
 
 
-def _is_skip_verdict(text: str, skip: str) -> bool:
-    """True when a completed gated reply is SKIP (optionally with whitespace or sentence-ending punctuation)."""
-    stripped = text.strip().upper()
-    if stripped == skip:
-        return True
-    return stripped.startswith(skip) and stripped[len(skip)] in _SKIP_ENDINGS
+def _is_skip_verdict(text: str, skip: str, asked: bool = False) -> bool:
+    """True when a completed gated reply is a SKIP verdict.
+
+    When asked=False, drop when the first word is SKIP in capitals followed by
+    end-of-text, whitespace, or punctuation (catching explanations such as
+    "SKIP (small talk)" and "SKIP: not a question"), and also drop a bare
+    case-insensitive "skip" / "Skip" with nothing after it.
+    When asked=True, drop only an exact literal SKIP.
+    """
+    stripped = text.strip()
+    if asked:
+        return stripped == skip
+    if not stripped:
+        return False
+    if len(stripped) < len(skip):
+        return False
+    head, tail = stripped[:len(skip)], stripped[len(skip):]
+    if head == skip:
+        return not tail or _is_skip_boundary(tail[0])
+    return head.upper() == skip and not tail
 
 
-def _skip_prefix_state(text: str, skip: str) -> str:
+def _skip_prefix_state(text: str, skip: str, asked: bool = False) -> str:
     """Classify buffered text from a gated stream as 'hold', 'skip', or 'answer'."""
-    stripped = text.lstrip().upper()
+    stripped = text.lstrip()
     if not stripped:
         return "hold"
+    if asked:
+        if len(stripped) < len(skip):
+            return "hold" if skip.startswith(stripped) else "answer"
+        if not stripped.startswith(skip):
+            return "answer"
+        tail = stripped[len(skip):]
+        return "hold" if not tail.strip() else "answer"
+
     if len(stripped) < len(skip):
-        return "hold" if skip.startswith(stripped) else "answer"
-    if not stripped.startswith(skip):
-        return "answer"
-    tail = stripped[len(skip):]
-    if tail[:1] in _SKIP_ENDINGS:
-        return "skip"
-    if not tail.strip():
-        return "hold"
+        return "hold" if skip.startswith(stripped.upper()) else "answer"
+    head, tail = stripped[:len(skip)], stripped[len(skip):]
+    if head == skip:
+        if not tail:
+            return "hold"
+        return "skip" if _is_skip_boundary(tail[0]) else "answer"
+    if head.upper() == skip:
+        return "hold" if not tail.strip() else "answer"
     return "answer"
 
 
@@ -115,18 +140,10 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
     from .claude_code import SKIP
 
     stream = copilot.answer(line, before, asked=True) if asked else copilot.answer(line, before)
-    if asked:
-        for part in stream:
-            if isinstance(part, Answer):
-                yield Show("live-done", part.text, time.perf_counter())
-                return
-            yield Show("live-chunk", part, time.perf_counter())
-        return
-
     held: str | None = ""
     for part in stream:
         if isinstance(part, Answer):
-            if _is_skip_verdict(part.text, SKIP):
+            if _is_skip_verdict(part.text, SKIP, asked=asked):
                 yield Show("dropped", "", time.perf_counter())
             else:
                 if held:
@@ -135,7 +152,7 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
             return
         if held is not None:
             held += part
-            state = _skip_prefix_state(held, SKIP)
+            state = _skip_prefix_state(held, SKIP, asked=asked)
             if state == "hold":
                 continue
             if state == "skip":
@@ -148,7 +165,7 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
             yield Show("live-chunk", part, time.perf_counter())
 
     if held:
-        if _is_skip_verdict(held, SKIP):
+        if _is_skip_verdict(held, SKIP, asked=asked):
             yield Show("dropped", "", time.perf_counter())
         else:
             yield Show("live-chunk", held, time.perf_counter())
