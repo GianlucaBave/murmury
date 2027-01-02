@@ -44,7 +44,8 @@ is active, and that the account has credit. Paste it again on the setup screen.
 
 ## Answers
 
-**"... cut your documents".** A local server kept only what fits its context length. Set a longer context in
+**"These documents don't fit" or "... cut your documents".** A local server keeps only what fits its context
+length. Set a longer context in
 Ollama or LM Studio, or use fewer documents. See [Local models](local-models.md#context-length).
 
 **The answer says the documents do not cover it, but they do.** Check that the document was read: a scanned

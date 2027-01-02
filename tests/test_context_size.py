@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from copilot import context_size, providers
+from copilot.answer import PRESETS, Style
+from copilot.openai_copilot import OpenAICopilot, answer_limit, system_prompt
 
 PRICE_LIST = "Basic plan: 40 euros per seat per month. Setup: 200 euros, once."
 CONTRACTS = "The supplier delivers within thirty days of the order. " * 2000
@@ -61,28 +63,93 @@ def running(name, length):
     return {"models": [{"name": name, "model": name, "context_length": length}]}
 
 
+def call(documents, style=Style()):
+    """The system message of a call with these documents, as the server gets it."""
+    return system_prompt(documents, "a sales call", style)
+
+
+def warning(documents, context, style=Style()):
+    return context_size.size_warning(call(documents, style), style, context, "Ollama")
+
+
 def test_documents_that_fit_say_nothing():
-    assert context_size.documents_warning(PRICE_LIST, 4096, "Ollama") is None
+    assert warning(PRICE_LIST, 4096) is None
 
 
 def test_documents_that_are_too_big_say_what_to_do():
-    warning = context_size.documents_warning(CONTRACTS, 8192, "Ollama")
-    assert "don't fit" in warning
-    assert "8,192" in warning
-    assert "Raise the context length in Ollama or remove some documents" in warning
+    text = warning(CONTRACTS, 8192)
+    assert "don't fit" in text
+    assert "8,192" in text
+    assert "Raise the context length in Ollama or remove some documents" in text
 
 
-def test_unknown_context_or_no_documents_say_nothing():
-    assert context_size.documents_warning(CONTRACTS, None, "Ollama") is None
-    assert context_size.documents_warning("", 4096, "Ollama") is None
+def test_unknown_context_says_nothing():
+    assert warning(CONTRACTS, None) is None
+
+
+def test_the_instructions_the_history_and_the_answer_are_counted():
+    """Documents that fit alone, but not with everything else a question sends."""
+    alone = context_size.estimate_tokens(CONTRATTI)
+    instructions = context_size.estimate_tokens(call(""))
+    after = context_size.reserved_tokens(Style())
+    assert instructions > 1500 and after > 1000
+    assert warning(CONTRATTI, alone + 1000)  # room for the documents and a little more is not enough
+    assert warning(CONTRATTI, alone + instructions + after - 10)
+    assert warning(CONTRATTI, alone + instructions + after + 10) is None
+
+
+def test_the_check_counts_what_the_copilot_sends():
+    style = Style(lines=5)
+    copilot = OpenAICopilot(PRICE_LIST, "a sales call", providers.provider("ollama"), "local", "llama3.2", style)
+    assert copilot.system == call(PRICE_LIST, style)
+    limits = []
+
+    class NoText(list):
+        def close(self):
+            pass
+
+    copilot._call = lambda content, limit: limits.append(limit) or NoText()
+    list(copilot.answer("How much is it?"))
+    assert limits == [answer_limit(style)]
+
+
+def test_longer_answers_reserve_more_room():
+    assert context_size.reserved_tokens(PRESETS["Short"]) < context_size.reserved_tokens(PRESETS["Detailed"])
+    for style in PRESETS.values():
+        assert context_size.reserved_tokens(style) > answer_limit(style)
 
 
 def test_an_italian_document_is_counted_on_the_safe_side():
-    tokens = context_size.estimate_tokens(CONTRATTI)
-    assert tokens > len(CONTRATTI) / 3.5  # the usual 4 characters a token would count too few
-    # 4 characters a token says this fits, the safe count says it doesn't
-    context = len(CONTRATTI) // 4 + context_size.RESERVED_TOKENS
-    assert context_size.documents_warning(CONTRATTI, context, "Ollama")
+    assert context_size.estimate_tokens(CONTRATTI) > len(CONTRATTI) / 3.5  # the usual 4 characters counts too few
+
+
+@pytest.mark.parametrize("table, qwen", [
+    ("4500,1200,9800,2026-01-15\n" * 100, 2600),
+    ("B4=1,200 | C4=3,500\n" * 100, 1800),
+])
+def test_a_table_of_numbers_counts_a_token_a_digit(table, qwen):
+    """`qwen` is what Qwen's own tokenizer counts. Four characters a token would say a third of it."""
+    assert context_size.estimate_tokens(table) >= qwen * 0.95
+    assert context_size.estimate_tokens(table) >= sum(c.isdigit() for c in table)
+
+
+def test_a_price_table_that_would_be_cut_is_reported():
+    table = "4500,1200,9800,2026-01-15\n" * 200  # 5,200 tokens, 1,734 at 3 characters a token
+    assert warning(table, 8192)
+    assert warning(table[:len(table) // 4], 8192) is None
+
+
+def test_once_the_call_started_the_real_context_decides():
+    title, text = context_size.call_warning(call(CONTRACTS), Style(), 2051, 4096, "Ollama")
+    assert title == "Your documents may not fit in Ollama" and "4,096" in text
+    assert context_size.call_warning(call(PRICE_LIST), Style(), 1400, 8192, "Ollama") is None
+
+
+def test_once_the_call_started_without_a_known_context_a_short_read_means_cut():
+    title, text = context_size.call_warning(call(CONTRACTS), Style(), 2051, None, "LM Studio")
+    assert title == "LM Studio cut your documents" and "2,051" in text
+    assert context_size.call_warning(call(PRICE_LIST), Style(), 1400, None, "LM Studio") is None
+    assert context_size.call_warning(call(PRICE_LIST), Style(), 0, None, "LM Studio") is None  # no usage reported
 
 
 def test_other_scripts_count_a_token_a_character():

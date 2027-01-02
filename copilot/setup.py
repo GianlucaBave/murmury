@@ -15,14 +15,14 @@ from dataclasses import asdict, dataclass, field
 from uuid import uuid4
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QPoint, QRect, QRectF, QSettings, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QByteArray, QEvent, QPoint, QRect, QRectF, QSettings, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QDialog, QFileDialog, QFrame,
                                QHBoxLayout, QLabel, QLayout, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
                                QSlider, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import managed, material, providers, theme
+from . import context_size, managed, material, providers, theme
 from .answer import PRESETS, Style
 from .chrome import AppearanceButton, TrafficLights
 
@@ -532,6 +532,7 @@ class SetupDialog(QDialog):
     WIDTH = 1000  # the usual width; the green button fills the screen
     checked = Signal(str, dict)  # a key check finished in the background: (provider id, result)
     scanned = Signal(str, list)  # a service answered with its models, for the call form's list (empty: not usable)
+    sized = Signal(object, str)  # the size check finished in the background: (what it checked, warning or "")
 
     def __init__(self):
         super().__init__()
@@ -644,6 +645,17 @@ class SetupDialog(QDialog):
 
         self.files = Group()
         left.addWidget(self.files)
+        # said before Start: a local server cuts documents that are too big without an error
+        self.size_label = QLabel("", objectName="bad")
+        self.size_label.setWordWrap(True)
+        self.size_label.hide()
+        left.addWidget(self.size_label)
+        self._size_asked: tuple | None = None  # what the newest size check is about
+        self._size_running = False
+        self._size_text: tuple[tuple, str] | None = None  # the documents read last, and their text
+        self._size_timer = QTimer(self, singleShot=True, interval=400)  # after a pause in typing
+        self._size_timer.timeout.connect(self.run_size_check)
+        self.sized.connect(self.show_size)
         left.addSpacing(6)
 
         # left: what this call uses from each connected source (SharePoint, Outlook, Notion…)
@@ -983,9 +995,7 @@ class SetupDialog(QDialog):
                         self.vocabulary.text().strip(),
                         self.prepare_n.value() if self.prepare_on.isChecked() else 0,
                         model, self.current_style(), provider_id)
-        if not providers.provider(config.provider).key_required:  # where the server is, as set on the Model page
-            fixed = self.managed_address(config.provider)
-            config.address = fixed if fixed is not None else str(self.settings.value(f"address_{config.provider}") or "")
+        config.address = self.call_address(config.provider)
         config.material = self.call_sources.choices()
         if config.provider != "anthropic":
             config.prepare = 0  # preparing answers uses Anthropic's separate question check
@@ -1237,6 +1247,82 @@ class SetupDialog(QDialog):
             changed, text = False, f'<span style="color:{accent};">●</span> Saved'
         self.save_state.setText(text)
         self.save_btn.setEnabled(changed)
+        self.check_size()
+
+    # does this call fit in the local model's context? Asked in the background, and only Ollama and LM Studio say
+    def size_question(self) -> tuple | None:
+        """What the size check depends on, or None when there is nothing to check."""
+        if (self.pages.currentIndex() != 1 or not self.paths_ or not self.call_ready()
+                or self.call_choice[0] not in context_size.SERVICES):
+            return None
+        provider_id, model = self.call_choice
+        return (provider_id, model, self.call_address(provider_id), tuple(self.paths_),
+                self.situation.text().strip() or SITUATIONS[0], tuple(asdict(self.current_style()).items()))
+
+    def check_size(self, again: bool = False) -> None:
+        """Check soon, if the call changed since the last check. `again`: also when it did not, because the
+        server's setting or a document may have changed."""
+        asked = self.size_question()
+        if asked == self._size_asked and not again:
+            return
+        self._size_asked = asked
+        if asked is None:
+            self._size_timer.stop()
+            self.set_size_warning("")
+        else:
+            self._size_timer.start()
+
+    def run_size_check(self) -> None:
+        import threading
+        asked = self._size_asked
+        if asked is None or self._size_running:  # show_size() starts the next one
+            return
+        self._size_running = True
+
+        def run() -> None:
+            try:
+                warning = self.size_warning(*asked)
+            except Exception:
+                warning = None  # an address or a document that cannot be read: start() says so
+            self.sized.emit(asked, warning or "")
+        threading.Thread(target=run, daemon=True).start()
+
+    def size_warning(self, provider_id: str, model: str, address: str, paths: tuple, situation: str,
+                     style: tuple) -> str | None:
+        """Runs on a background thread: asks the server, and reads the documents only when it says its context."""
+        from .openai_copilot import system_prompt
+        service = providers.with_address(providers.provider(provider_id), address)
+        context = context_size.context_in_use(service, model, providers.api_key(provider_id)[0])
+        if context is None:
+            return None
+        files = [Path(p) for p in material.expand(list(paths))]
+        state = tuple((str(f), f.stat().st_mtime_ns, f.stat().st_size) for f in files if f.exists())
+        if self._size_text is None or self._size_text[0] != state:
+            self._size_text = (state, material.as_prompt(material.load(files)))
+        chosen = Style(**dict(style))
+        return context_size.size_warning(system_prompt(self._size_text[1], situation, chosen), chosen, context,
+                                         service_name(provider_id))
+
+    def show_size(self, asked: tuple, warning: str) -> None:
+        self._size_running = False
+        if asked == self._size_asked:
+            self.set_size_warning(warning)
+        elif self._size_asked is not None:  # the call changed while checking
+            self._size_timer.start()
+
+    def set_size_warning(self, text: str) -> None:
+        if text == self.size_label.text():
+            return
+        self.size_label.setText(text)
+        self.size_label.setVisible(bool(text))
+        if self._zoomed_from is None:
+            self.adjustSize()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        # back from another app, maybe from raising the context length there
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow() and hasattr(self, "save_btn"):
+            self.check_size(again=True)
 
     def save_now(self) -> None:
         self.persist_call()
@@ -1422,6 +1508,13 @@ class SetupDialog(QDialog):
         self.model.clear()
         self.connected = False  # until this service is checked
         self.check_connection()
+
+    def call_address(self, provider_id: str) -> str:
+        """Where a call finds this service's server, as set on the Model page; empty: this computer, or no server."""
+        if providers.provider(provider_id).key_required:
+            return ""
+        fixed = self.managed_address(provider_id)
+        return fixed if fixed is not None else str(self.settings.value(f"address_{provider_id}") or "")
 
     def managed_address(self, provider_id: str) -> str | None:
         """The address IT fixed for this service, or None."""

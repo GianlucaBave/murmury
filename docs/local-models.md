@@ -20,8 +20,11 @@ leaves it at all: audio, transcript, documents and answers all stay there.
 
 All the call material goes to the model with every question. Local servers often start with a short context
 (a few thousand tokens) and cut what does not fit, without an error. Set a long context in the server, for
-example 32k tokens or more, and choose a model that supports it. Murmury warns you when it sees that the
-material was cut.
+example 32k tokens or more, and choose a model that supports it.
+
+With Ollama and LM Studio, the setup screen says so before you start when the call needs more than the context
+the model is loaded with. It can only tell when the server says that number: load the model first, or in Ollama
+set `num_ctx` in the model. Otherwise Murmury checks again once the call has started.
 
 ## Which model
 
