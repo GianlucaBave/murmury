@@ -10,6 +10,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -81,27 +82,80 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
             return
 
 
+def _is_skip_boundary(char: str) -> bool:
+    """True for whitespace or any Unicode punctuation character following SKIP."""
+    return char.isspace() or unicodedata.category(char).startswith("P")
+
+
+def _is_skip_verdict(text: str, skip: str, asked: bool = False) -> bool:
+    """True when a completed gated reply is a SKIP verdict.
+
+    When asked=False, drop when the first word is SKIP in capitals followed by
+    end-of-text, whitespace, or punctuation (catching explanations such as
+    "SKIP (small talk)" and "SKIP: not a question"), and also drop a bare
+    case-insensitive "skip" / "Skip" with nothing after it.
+    When asked=True, drop only an exact literal SKIP.
+    """
+    stripped = text.strip()
+    if asked:
+        return stripped == skip
+    if not stripped:
+        return False
+    if len(stripped) < len(skip):
+        return False
+    head, tail = stripped[:len(skip)], stripped[len(skip):]
+    if head == skip:
+        return not tail or _is_skip_boundary(tail[0])
+    return head.upper() == skip and not tail
+
+
+def _skip_prefix_state(text: str, skip: str, asked: bool = False) -> str:
+    """Classify buffered text from a gated stream as 'hold', 'skip', or 'answer'."""
+    stripped = text.lstrip()
+    if not stripped:
+        return "hold"
+    if asked:
+        if len(stripped) < len(skip):
+            return "hold" if skip.startswith(stripped) else "answer"
+        if not stripped.startswith(skip):
+            return "answer"
+        tail = stripped[len(skip):]
+        return "hold" if not tail.strip() else "answer"
+
+    if len(stripped) < len(skip):
+        return "hold" if skip.startswith(stripped.upper()) else "answer"
+    head, tail = stripped[:len(skip)], stripped[len(skip):]
+    if head == skip:
+        if not tail:
+            return "hold"
+        return "skip" if _is_skip_boundary(tail[0]) else "answer"
+    if head.upper() == skip:
+        return "hold" if not tail.strip() else "answer"
+    return "answer"
+
+
 def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> Iterator[Show]:
     """For a copilot whose answer itself says SKIP when the line is not a question (Claude Code, OpenAI-compatible
     services, local models). A question asked directly tells the model to answer it, not to judge it."""
     from .claude_code import SKIP
 
     stream = copilot.answer(line, before, asked=True) if asked else copilot.answer(line, before)
-    held = ""
+    held: str | None = ""
     for part in stream:
         if isinstance(part, Answer):
-            if part.text.strip().upper().startswith(SKIP):
+            if _is_skip_verdict(part.text, SKIP, asked=asked):
                 yield Show("dropped", "", time.perf_counter())
             else:
                 if held:
                     yield Show("live-chunk", held, time.perf_counter())
                 yield Show("live-done", part.text, time.perf_counter())
             return
-        if held is not None and len(held) < len(SKIP):
+        if held is not None:
             held += part
-            if len(held.strip()) < len(SKIP):
+            state = _skip_prefix_state(held, SKIP, asked=asked)
+            if state == "hold":
                 continue
-            if held.strip().upper().startswith(SKIP):
+            if state == "skip":
                 stream.close()  # closes the process: no more tokens
                 yield Show("dropped", "", time.perf_counter())
                 return
@@ -109,3 +163,9 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
             held = None
         else:
             yield Show("live-chunk", part, time.perf_counter())
+
+    if held:
+        if _is_skip_verdict(held, SKIP, asked=asked):
+            yield Show("dropped", "", time.perf_counter())
+        else:
+            yield Show("live-chunk", held, time.perf_counter())
