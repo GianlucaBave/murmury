@@ -81,27 +81,64 @@ def respond(copilot: PreparedCopilot, line: str, before: str = "", asked: bool =
             return
 
 
+_SKIP_ENDINGS = (".", "!", "\n", "\r")
+
+
+def _is_skip_verdict(text: str, skip: str) -> bool:
+    """True when a completed gated reply is SKIP (optionally with whitespace or sentence-ending punctuation)."""
+    stripped = text.strip().upper()
+    if stripped == skip:
+        return True
+    return stripped.startswith(skip) and stripped[len(skip)] in _SKIP_ENDINGS
+
+
+def _skip_prefix_state(text: str, skip: str) -> str:
+    """Classify buffered text from a gated stream as 'hold', 'skip', or 'answer'."""
+    stripped = text.lstrip().upper()
+    if not stripped:
+        return "hold"
+    if len(stripped) < len(skip):
+        return "hold" if skip.startswith(stripped) else "answer"
+    if not stripped.startswith(skip):
+        return "answer"
+    tail = stripped[len(skip):]
+    if tail[:1] in _SKIP_ENDINGS:
+        return "skip"
+    if not tail.strip():
+        return "hold"
+    return "answer"
+
+
 def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> Iterator[Show]:
     """For a copilot whose answer itself says SKIP when the line is not a question (Claude Code, OpenAI-compatible
     services, local models). A question asked directly tells the model to answer it, not to judge it."""
     from .claude_code import SKIP
 
     stream = copilot.answer(line, before, asked=True) if asked else copilot.answer(line, before)
-    held = ""
+    if asked:
+        for part in stream:
+            if isinstance(part, Answer):
+                yield Show("live-done", part.text, time.perf_counter())
+                return
+            yield Show("live-chunk", part, time.perf_counter())
+        return
+
+    held: str | None = ""
     for part in stream:
         if isinstance(part, Answer):
-            if part.text.strip().upper().startswith(SKIP):
+            if _is_skip_verdict(part.text, SKIP):
                 yield Show("dropped", "", time.perf_counter())
             else:
                 if held:
                     yield Show("live-chunk", held, time.perf_counter())
                 yield Show("live-done", part.text, time.perf_counter())
             return
-        if held is not None and len(held) < len(SKIP):
+        if held is not None:
             held += part
-            if len(held.strip()) < len(SKIP):
+            state = _skip_prefix_state(held, SKIP)
+            if state == "hold":
                 continue
-            if held.strip().upper().startswith(SKIP):
+            if state == "skip":
                 stream.close()  # closes the process: no more tokens
                 yield Show("dropped", "", time.perf_counter())
                 return
@@ -109,3 +146,9 @@ def respond_gated(copilot, line: str, before: str = "", asked: bool = False) -> 
             held = None
         else:
             yield Show("live-chunk", part, time.perf_counter())
+
+    if held:
+        if _is_skip_verdict(held, SKIP):
+            yield Show("dropped", "", time.perf_counter())
+        else:
+            yield Show("live-chunk", held, time.perf_counter())

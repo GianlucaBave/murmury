@@ -150,3 +150,86 @@ def test_a_typed_question_is_answered_even_when_the_check_says_it_is_not_one():
     copilot.release.set()
     shown = list(respond(copilot, "And the runway again?", asked=True))
     assert shown[-1].kind == "live-done" and shown[-1].text == "firstsecondthirdfourth"
+
+
+class GatedChunks:
+    gatekeeps = True
+
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.closed = False
+        self.asked_seen = None
+
+    def answer(self, line, before="", asked=False):
+        self.asked_seen = asked
+        try:
+            for chunk in self.chunks:
+                yield chunk
+        finally:
+            self.closed = True
+
+
+@pytest.mark.parametrize("chunks", [
+    ["  S", "K", "I", "P", Answer("hi", "  SKIP", 0.0, 0.0)],
+    ["\n", "skip", Answer("hi", "\nskip", 0.0, 0.0)],
+    ["SKIP", ".", " extra ignored", Answer("hi", "SKIP. extra ignored", 0.0, 0.0)],
+    ["  SKIP", "\n", "trailing", Answer("hi", "  SKIP\ntrailing", 0.0, 0.0)],
+])
+def test_gated_skip_with_leading_whitespace_or_punctuation_never_leaks_chunks(chunks):
+    copilot = GatedChunks(chunks)
+    shown = list(respond_gated(copilot, "Thanks everyone."))
+    assert [show.kind for show in shown] == ["dropped"]
+    assert copilot.closed
+
+
+def test_gated_real_answer_with_leading_whitespace_streams_in_order():
+    copilot = GatedChunks(["  Hi", ", the", " price is $10.", Answer("price?", "  Hi, the price is $10.", 0.0, 0.0)])
+    shown = list(respond_gated(copilot, "What is the price?"))
+    assert [show.kind for show in shown] == ["live-chunk", "live-chunk", "live-chunk", "live-done"]
+    assert "".join(show.text for show in shown if show.kind == "live-chunk") == "  Hi, the price is $10."
+    assert shown[-1].text == "  Hi, the price is $10."
+
+
+@pytest.mark.parametrize("chunks, expected", [
+    (["Skipping", " that step saves 2s.", Answer("how?", "Skipping that step saves 2s.", 0.0, 0.0)],
+     "Skipping that step saves 2s."),
+    (["Skip", " ", "the intro", " slide.", Answer("what?", "Skip the intro slide.", 0.0, 0.0)],
+     "Skip the intro slide."),
+    (["Skip", ", wait until Q2.", Answer("when?", "Skip, wait until Q2.", 0.0, 0.0)],
+     "Skip, wait until Q2."),
+])
+def test_gated_answers_starting_with_skip_words_are_not_dropped(chunks, expected):
+    copilot = GatedChunks(chunks)
+    shown = list(respond_gated(copilot, "What should we do?"))
+    assert [show.kind for show in shown][-1] == "live-done"
+    assert "".join(show.text for show in shown if show.kind == "live-chunk") == expected
+    assert shown[-1].text == expected
+
+
+def test_gated_direct_question_is_never_dropped_even_if_it_starts_with_skip():
+    copilot = GatedChunks(["Skip", " the intro slide.", Answer("what?", "Skip the intro slide.", 0.0, 0.0)])
+    shown = list(respond_gated(copilot, "Which slide should I drop?", asked=True))
+    assert copilot.asked_seen is True
+    assert [show.kind for show in shown] == ["live-chunk", "live-chunk", "live-done"]
+    assert "".join(show.text for show in shown if show.kind == "live-chunk") == "Skip the intro slide."
+
+
+def test_gated_stream_ending_without_answer_object_flushes_or_drops():
+    assert [(s.kind, s.text) for s in respond_gated(GatedChunks(["  S", "K"]), "hi")] == [("live-chunk", "  SK")]
+    assert [(s.kind, s.text) for s in respond_gated(GatedChunks(["  SK", "IP"]), "hi")] == [("dropped", "")]
+
+
+def test_gated_skip_stops_stream_immediately_on_terminator():
+    yielded = []
+
+    class TrackingGated:
+        gatekeeps = True
+
+        def answer(self, line, before="", asked=False):
+            for chunk in ("SKIP", "\n", "should not generate"):
+                yielded.append(chunk)
+                yield chunk
+
+    shown = list(respond_gated(TrackingGated(), "Okay thanks."))
+    assert [show.kind for show in shown] == ["dropped"]
+    assert "should not generate" not in yielded
